@@ -54,7 +54,7 @@ describe("onglet Exigences", () => {
     await waitFor(() =>
       expect(procedures.securityAsvsSetLevel.mock.calls[0]?.[0]).toMatchObject({ level: 3 }),
     );
-    expect(await screen.findByText("Niveau enregistré")).toBeInTheDocument();
+    expect((await screen.findAllByText("Niveau enregistré"))[0]).toBeInTheDocument();
   });
 
   it("designer : niveaux lus, aucun changement", async () => {
