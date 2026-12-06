@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@koklo/config": "workspace:*",
-    "@orpc/contract": "2.0.0-beta.48",
+    "@orpc/contract": "2.0.0-beta.54",
     "@orpc/openapi": "2.0.0-beta.48",
     "@orpc/zod": "2.0.0-beta.48",
     "zod": "4.6.7"

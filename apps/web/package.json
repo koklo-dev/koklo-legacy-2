@@ -17,7 +17,7 @@
     "@koklo/contract": "workspace:*",
     "@koklo/ui": "workspace:*",
     "@orpc/client": "2.0.0-beta.48",
-    "@orpc/contract": "2.0.0-beta.48",
+    "@orpc/contract": "2.0.0-beta.54",
     "@orpc/openapi": "2.0.0-beta.48",
     "@orpc/tanstack-query": "2.0.0-beta.48",
     "@tanstack/react-query": "5.107.1",
