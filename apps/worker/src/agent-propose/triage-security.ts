@@ -6,7 +6,7 @@ import { titleKey } from "./title-key.ts";
 /**
  * Tri de la Sécurité (TK-117, B806) : références que le modèle peut viser, identifiant d'un élément repris (`specId`,
  * posé ici seulement). Une proposition citant une surface, un champ ou un rôle inconnu, un octroi ou un doublon est
- * écartée ; le schéma du type a déjà refusé toute conservation et tout identifiant dans le résumé. Pur, sans I/O.
+ * écartée ; le schéma du type a déjà refusé tout champ inconnu et tout identifiant dans le résumé. Pur, sans I/O.
  */
 export interface SecurityRefs {
   /** Fonctionnalités et « api ». */

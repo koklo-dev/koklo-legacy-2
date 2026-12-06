@@ -7,8 +7,8 @@ import { entryEntity, securityScene, tableEntity } from "./helpers/spec-security
 import { send } from "./helpers/tickets.ts";
 
 /**
- * TK-117 lot B (cas 4, A7, B796) : aucune conservation ne vient de l'agent. Une proposition qui en porte une est
- * refusée, un lot de propositions n'en écrit pas, le préremplissage la retire ; seule une saisie humaine la pose.
+ * TK-117b (B887, remplace A7 et B821) : l'agent propose une durée de conservation par défaut. Une proposition corrigée
+ * peut la changer, un lot de propositions l'écrit, le préremplissage la rend en `retentionSuggestion`.
  */
 const bench = installAiBench({ beforeAll, afterAll, beforeEach });
 
@@ -17,7 +17,7 @@ const PROPOSAL = {
   fields: ["clientes.note"],
   category: "sensitive",
   access: ["Accueil"],
-  retentionSuggestion: "1 an",
+  retention: "1 an après la fin du compte",
 };
 
 async function scene() {
@@ -32,34 +32,28 @@ async function scene() {
   return { b, s, proposal };
 }
 
-describe("A7 : conservation et agent", () => {
-  it("décider avec une conservation ajoutée : 422, proposition inchangée", async () => {
+describe("B887 : conservation proposée par l'agent", () => {
+  it("décider avec une conservation corrigée : acceptée", async () => {
     const { b, s, proposal } = await scene();
     const api = proposalApi(b.app, s.world.actors.dev);
     const edited = await api.decide(s.projectId, proposal.id, "accept", {
       edited: { ...PROPOSAL, retention: "3 ans" },
     });
-    expect(edited.status, JSON.stringify(edited.body)).toBe(422);
-    expect((await api.decide(s.projectId, proposal.id, "accept")).status).toBe(200);
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
   });
 
-  it("un lot de propositions ne pose jamais de conservation ; sans elle, il part", async () => {
+  it("un lot de propositions écrit la conservation proposée", async () => {
     const { b, s, proposal } = await scene();
     await proposalApi(b.app, s.world.actors.dev).decide(s.projectId, proposal.id, "accept");
-    const submit = (key: string, over: Record<string, unknown>) =>
-      batchApi(b.app, s.world.actors.dev).submit(s.projectId, {
-        idempotencyKey: key,
-        proposalIds: [proposal.id],
-        operations: [{ kind: "sensitive.create", ...PROPOSAL, ...over }],
-      });
-    const refused = await submit("a7-1", { retention: "1 an" });
-    expect(refused.status, JSON.stringify(refused.body)).toBe(422);
-    expect(refused.body.data.field).toBe("operations.0.retention");
-    const kept = await submit("a7-2", {});
+    const kept = await batchApi(b.app, s.world.actors.dev).submit(s.projectId, {
+      idempotencyKey: "b887-1",
+      proposalIds: [proposal.id],
+      operations: [{ kind: "sensitive.create", ...PROPOSAL }],
+    });
     expect(kept.status, JSON.stringify(kept.body)).toBe(200);
   });
 
-  it("préremplissage : la conservation rendue par le modèle est retirée", async () => {
+  it("préremplissage : la durée rendue par le modèle part en retentionSuggestion", async () => {
     const { b, s } = await scene();
     await setKey(b.app, s.world, "FAKE-KEY-NOT-REAL-0117");
     b.use(
@@ -68,7 +62,6 @@ describe("A7 : conservation et agent", () => {
         category: "sensitive",
         retention: "3 ans",
         conservation: "3 ans",
-        retentionSuggestion: "1 an",
       }),
     );
     const res = await send(
@@ -82,7 +75,7 @@ describe("A7 : conservation et agent", () => {
     expect(res.body.values).toEqual({
       field: "clientes.note",
       category: "sensitive",
-      retentionSuggestion: "1 an",
+      retentionSuggestion: "3 ans",
     });
   });
 });

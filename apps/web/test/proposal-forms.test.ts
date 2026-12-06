@@ -142,7 +142,7 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
     category: "contact",
     access: ["Gérant"],
     protection: "Chiffré",
-    retentionSuggestion: "3 ans après la dernière visite",
+    retention: "3 ans après la dernière visite",
   },
   right: { role: "RL-gerant", permission: "PM-reservation.annuler", restriction: "les siennes" },
   asvs: {

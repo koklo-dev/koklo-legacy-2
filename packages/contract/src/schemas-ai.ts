@@ -252,7 +252,10 @@ export const prefilledThreatValuesSchema = z.object({
   measures: z.array(line(300)).max(30).optional(),
   verification: threatVerificationSchema.optional(),
 });
-/** Champs de la feuille « Donnée » (3.19.0) : jamais de conservation (A7), seulement une suggestion. */
+/**
+ * Champs de la feuille « Donnée » (3.19.0) : la durée par défaut, en `retentionSuggestion`, préremplit la
+ * conservation (B887).
+ */
 export const prefilledSensitiveValuesSchema = z.object({
   field: dataFieldSchema.optional(),
   data: line(200).optional(),

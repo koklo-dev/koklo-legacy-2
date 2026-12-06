@@ -111,7 +111,7 @@ export interface SensitiveValues {
   /** « table.champ », plusieurs séparés par des virgules. */
   fields: string;
   category: DataCategoryKind | "";
-  /** Saisie humaine seule (A7). */
+  /** Préremplie par l'agent, relue et corrigée par l'équipe (B887). */
   retention: string;
   access: string[];
   protection: string;
@@ -205,7 +205,7 @@ export function threatPrefillValues(output: AiPrefillItemOutput): Record<string,
   });
 }
 
-/** Sortie du préremplissage d'une donnée : jamais de conservation, la suggestion devient une aide (A7). */
+/** Sortie du préremplissage d'une donnée : la durée par défaut de l'agent préremplit la conservation (B887). */
 export function sensitivePrefillValues(output: AiPrefillItemOutput): Record<string, unknown> {
   if (output.type !== "sensitive") return {};
   const { field, data, category, access, protection, retentionSuggestion } = output.values;
@@ -215,6 +215,7 @@ export function sensitivePrefillValues(output: AiPrefillItemOutput): Record<stri
     category,
     access,
     protection,
+    retention: retentionSuggestion,
     suggestion: retentionSuggestion,
   });
 }

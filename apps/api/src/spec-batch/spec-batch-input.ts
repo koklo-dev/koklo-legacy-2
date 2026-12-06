@@ -123,22 +123,6 @@ function assertPlainSummary(operations: readonly PreparedOperation[]) {
 }
 
 /**
- * Aucune conservation ne vient de l'agent (A7, B796) : un lot qui porte des propositions n'en pose pas ; elle se saisit
- * ensuite dans la feuille.
- */
-function assertNoProposedRetention(input: SpecBatchSubmitInput) {
-  if (!input.proposalIds?.length) return;
-  input.operations.forEach((operation, i) => {
-    if ("retention" in operation && operation.retention !== undefined) {
-      throw validation(
-        `operations.${i}.retention`,
-        "La durée de conservation se saisit à la main, jamais depuis une proposition.",
-      );
-    }
-  });
-}
-
-/**
  * Entrées contrôlées avant toute écriture : branche, objet du commit sur une seule ligne (il
  * finit dans l'historique git), une opération par feature. L'auteur et les trailers ne viennent
  * jamais de l'entrée.
@@ -151,7 +135,6 @@ export function prepareBatch(input: SpecBatchSubmitInput, defaultBranch: string)
   const operations = input.operations.map(operationOf);
   assertNoSecret(operations, input.message);
   assertPlainSummary(operations);
-  assertNoProposedRetention(input);
   assertDistinctTargets(operations);
   assertSkipConflicts(input);
   return {

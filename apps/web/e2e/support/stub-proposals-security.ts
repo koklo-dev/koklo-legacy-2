@@ -94,7 +94,7 @@ export const securityItems = (): Item[] => {
         fields: ["reservations.note"],
         category: "sensitive",
         access: ["Coiffeuse du rendez-vous"],
-        retentionSuggestion: "1 an",
+        retention: "6 mois après le rendez-vous",
       },
     ),
     item(

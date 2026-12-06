@@ -87,7 +87,9 @@ export const sensitiveProposalSchema = z
     category: keysOf(VOCABULARY.dataCategory),
     access: z.array(oneLine(MAX.label)).max(30),
     protection: text(MAX.protection).optional(),
-    /** Devient `conservation_proposee` : une aide à la saisie, jamais une durée retenue. */
+    /** Durée par défaut proposée par l'agent (durées de référence RGPD) : relue, corrigée au besoin, puis enregistrée. */
+    retention: oneLine(MAX.line).optional(),
+    /** Ancienne forme (avant TK-117b) : devient `conservation_proposee`, et la conservation si aucune n'est donnée. */
     retentionSuggestion: oneLine(MAX.line).optional(),
   })
   .strict();

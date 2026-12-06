@@ -30,11 +30,21 @@ const SHEETS = {
   sensitive: { schema: sensitivePrefillOutputSchema, deliverable: "security" },
 } as const;
 
-/** Une durée de conservation ne vient jamais du modèle (A7) : retirée avant la validation, s'il en rend une. */
-const NEVER_PREFILLED = ["retention", "conservation"];
-function withoutRetention(raw: unknown): unknown {
+/**
+ * La durée par défaut du modèle part en `retentionSuggestion`, qui préremplit la conservation de la feuille (TK-117b,
+ * B887) ; rendue sous `retention` ou `conservation`, elle y est ramenée avant la validation.
+ */
+const RETENTION_ALIASES = ["retention", "conservation"];
+function withRetentionDefault(raw: unknown): unknown {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return raw;
-  return Object.fromEntries(Object.entries(raw).filter(([key]) => !NEVER_PREFILLED.includes(key)));
+  const values = raw as Record<string, unknown>;
+  const alias = RETENTION_ALIASES.map((key) => values[key]).find((v) => v !== undefined);
+  const kept = Object.entries(values).filter(([key]) => !RETENTION_ALIASES.includes(key));
+  const suggestion = values.retentionSuggestion ?? alias;
+  return {
+    ...Object.fromEntries(kept),
+    ...(suggestion === undefined ? {} : { retentionSuggestion: suggestion }),
+  };
 }
 
 /** Un champ qui porte une valeur de secret est retiré (TK-115, B724) ; les autres restent. */
@@ -80,7 +90,7 @@ export class AiPrefillService {
       }),
       output: { kind: "json", schema: jsonSchemaOf(schema) },
       frame: (nonce) => prefillPrompt(nonce, input.description, input.type),
-      settle: (response) => validated(response, (raw) => schema.parse(withoutRetention(raw))),
+      settle: (response) => validated(response, (raw) => schema.parse(withRetentionDefault(raw))),
     });
     return aiPrefillItemOutputSchema.parse({ type: input.type, values: withoutSecrets(values) });
   }
