@@ -45,7 +45,7 @@ export function useAdrAccept(page: ArchitecturePageModel) {
   const [failed, setFailed] = useState(false);
   let blocked: string | null = null;
   if (write.busy || reading) blocked = BULK_BUSY;
-  else if (write.behind || head?.status !== "ready") blocked = BULK_BEHIND;
+  else if (head?.status !== "ready") blocked = BULK_BEHIND;
 
   const accept = async () => {
     if (blocked || !head) return;

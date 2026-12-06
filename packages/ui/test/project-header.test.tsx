@@ -65,6 +65,23 @@ describe("ProjectHeader", () => {
     expect(screen.queryByText(/spec à jour/)).toBeNull();
   });
 
+  it("sync : seul, avant la version, et rangée absente sans sync ni version", () => {
+    const sync = <p>Enregistré</p>;
+    const { container, rerender } = render(<ProjectHeader {...base} sync={sync} />);
+    expect(screen.getByText("Enregistré")).toBeVisible();
+    expect(screen.queryByText(/spec à jour/)).toBeNull();
+    rerender(
+      <ProjectHeader {...base} sync={sync} sha={{ value: "a1b2c3d", age: "il y a 3 min" }} />,
+    );
+    const text = screen.getByText("Enregistré");
+    const sha = screen.getByText("a1b2c3d");
+    expect(text.compareDocumentPosition(sha) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(text.parentElement).toBe(sha.closest("p")?.parentElement);
+    expect(text.parentElement?.className).toContain("flex-wrap");
+    rerender(<ProjectHeader {...base} />);
+    expect(container.querySelector(".flex-wrap.items-center.gap-x-4.gap-y-1")).toBeNull();
+  });
+
   it("actions : la principale est avant la secondaire dans l'ordre de focus", () => {
     render(
       <ProjectHeader

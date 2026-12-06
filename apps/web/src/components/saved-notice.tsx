@@ -4,7 +4,7 @@ import type { Role } from "@koklo/contract";
 import { Alert, Button, Icon } from "@koklo/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { describeSaveError } from "../lib/feature-errors.ts";
-import { LATE_POLL_MS } from "../lib/feature-tracking.ts";
+import { SYNC_POLL_MS } from "../lib/feature-tracking.ts";
 import { confirmationText, PLACEMENT_TEXT } from "../lib/features-region.ts";
 import { orpc } from "../lib/orpc.ts";
 import { canReadRepos } from "../lib/roles.ts";
@@ -22,9 +22,9 @@ interface NoticeProps {
 function Confirmation({ write, role, hrefFor, onOpen }: NoticeProps) {
   const saved = write.saved;
   if (!saved || saved.meta.inPlace) return null;
-  const { meta, indexFailed, placement } = saved;
+  const { meta, placement } = saved;
   const short = saved.commitSha?.slice(0, 7);
-  const text = confirmationText(meta, indexFailed);
+  const text = confirmationText(meta);
   return (
     <Alert role="group" aria-label="Enregistrement terminé" className="mt-2">
       <Icon name="check_circle" size={20} />
@@ -41,7 +41,7 @@ function Confirmation({ write, role, hrefFor, onOpen }: NoticeProps) {
           </p>
         ) : null}
         <div className="flex flex-col gap-2 md:flex-row">
-          {indexFailed || !meta.specId || meta.kind === "delete" ? null : (
+          {!meta.specId || meta.kind === "delete" ? null : (
             <Button asChild variant="outline" className="h-11 md:h-9">
               <a
                 href={hrefFor(meta.specId)}
@@ -65,21 +65,12 @@ function Confirmation({ write, role, hrefFor, onOpen }: NoticeProps) {
   );
 }
 
-/** Contenu de la région d'état de la page quand le formulaire est fermé : suivi lent, liste en retard, confirmation. */
+/** Contenu de la région d'état de la page quand le formulaire est fermé : suivi lent, confirmation. */
 export function WriteNotice(props: NoticeProps) {
   const { write } = props;
   if (write.phase === "saved") return <Confirmation {...props} />;
-  const slow = write.phase === "tracking" && write.slow;
-  if (!slow && write.phase !== "late") return null;
-  return (
-    <WaitNotice
-      write={write}
-      slow={slow}
-      label="Enregistrement en cours"
-      dismissible
-      className="mt-2"
-    />
-  );
+  if (write.phase !== "tracking" || !write.slow) return null;
+  return <WaitNotice write={write} label="Enregistrement en cours" className="mt-2" />;
 }
 
 /** Échec arrivé formulaire fermé : alerte au-dessus du tableau avec « Rouvrir le brouillon ». */
@@ -122,7 +113,7 @@ export function WriteFailure({
 function HeadRefresh({ projectId }: { projectId: string }) {
   useQuery({
     ...orpc.spec.head.queryOptions({ input: { projectId } }),
-    refetchInterval: LATE_POLL_MS,
+    refetchInterval: SYNC_POLL_MS,
   });
   return null;
 }

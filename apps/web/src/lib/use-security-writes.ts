@@ -24,7 +24,7 @@ interface InPlace {
 /** Écriture sur place (un lot d'une opération, B807) : suivie comme tout enregistrement, le focus ne bouge pas. */
 function useInPlaceWrite({ projectId, head, write }: SecurityPageModel) {
   return ({ target, title, snapshot, send }: InPlace): void => {
-    if (!head || write.busy || write.behind) return;
+    if (!head || write.busy) return;
     const base = { projectId, branch: head.branch, baseSha: head.commitSha };
     write.submit({
       send: (idempotencyKey) => send({ ...base, idempotencyKey }),
@@ -42,19 +42,19 @@ function useInPlaceWrite({ projectId, head, write }: SecurityPageModel) {
   };
 }
 
-/** Toast d'une écriture sur place (« Niveau enregistré »), une fois par commit. */
+/** Toast d'une écriture sur place (« Niveau enregistré »), une fois par lot. */
 export function useInPlaceToast({ write }: SecurityPageModel): void {
   const { toast } = useToast();
   const done = useRef<string | null>(null);
-  const { saved } = write;
+  const { saved, batchId } = write;
   useEffect(() => {
     const title = saved ? IN_PLACE_SAVED[saved.meta.target] : undefined;
-    if (!saved?.commitSha || !title) return;
-    const key = `${saved.meta.target}:${saved.commitSha}`;
+    if (!saved || !title) return;
+    const key = `${saved.meta.target}:${batchId}`;
     if (done.current === key) return;
     done.current = key;
     toast({ tone: "success", title, action: { label: "OK", onClick: () => undefined } });
-  }, [saved, toast]);
+  }, [saved, batchId, toast]);
 }
 
 /** « Niveau d'exigence » : choix immédiat par qui écrit ; la valeur choisie reste affichée pendant l'écriture. */

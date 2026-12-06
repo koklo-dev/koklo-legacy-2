@@ -8,6 +8,7 @@ import {
   ShellContext,
   ShellNavItem,
   SpecNav,
+  SyncStatus,
 } from "@koklo/ui";
 import { type ReactNode, useState } from "react";
 import { DevUiFrame, DevUiSection } from "./dev-ui-frame.tsx";
@@ -84,6 +85,14 @@ export function DevUiShell() {
           <SpecNav hrefs={HREFS} activeKey="functional" />
         </Rail>
       </DevUiFrame>
+      <DevUiFrame title="SyncStatus (4 états)">
+        <div className="flex flex-col gap-2">
+          <SyncStatus state="saved" />
+          <SyncStatus state="syncing" />
+          <SyncStatus state="synced" />
+          <SyncStatus state="failed" />
+        </div>
+      </DevUiFrame>
       <DevUiFrame title="ProjectHeader" wide>
         <ProjectHeader
           className="rounded-xl border"
@@ -93,6 +102,7 @@ export function DevUiShell() {
           page="Fonctionnel"
           title="Cahier fonctionnel"
           summary="7 fonctionnalités"
+          sync={<SyncStatus state="synced" />}
           sha={{ value: "a1b2c3d", age: "il y a 3 min" }}
           primaryAction={<Button>Nouvelle fonctionnalité</Button>}
           secondaryActions={<Button variant="outline">Cadrer avec l'IA</Button>}

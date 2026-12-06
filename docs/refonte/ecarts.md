@@ -539,4 +539,4 @@ Tests à réécrire avec ces retraits :
 | Maquette ou passation | Livré | Raison |
 |---|---|---|
 | Maquette 14 l.154-156 et 736 : en relecture, un choix se lit en rubriques de texte (« option : valeur » par critère) | Tableau comparatif de la fiche (l.202-207), puis « Option retenue » | Demande de l'utilisateur en recette (2026-12-01) : comparer et choisir d'un coup d'œil ; B874 |
-
+| Planche inexistante (TK-144, sans maquette) : indicateur de synchronisation, bandeau d'échec d'écriture différée | `SyncStatus` (variante de la ligne `meta` de `ProjectHeader`), `InlineAlert` `error` avec liste et deux actions, pastille « Enregistrement… » (`Pill`) | Aucune planche ne prévoit l'écriture différée (ADR 0024, demande de l'utilisateur du 2026-12-06) ; langage des statuts existants de DESIGN.md ; B901 à B907 |

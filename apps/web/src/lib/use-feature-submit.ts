@@ -1,8 +1,7 @@
 "use client";
 
 import type { SpecBatchOutput, SpecBatchSubmitInput } from "@koklo/contract";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   type Dispatch,
   type MutableRefObject,
@@ -12,21 +11,22 @@ import {
   useState,
 } from "react";
 import { errorCode } from "./api-error.ts";
-import { authClient } from "./auth-client.ts";
 import {
   clearDraft,
   clearPending,
-  endFeatureSession,
+  markWritten,
   type PendingSave,
   type StorageScope,
   savePending,
 } from "./feature-draft.ts";
 import { describeSaveError, type SaveFailure } from "./feature-errors.ts";
-import { INDEX_LIMIT_MS, INDEX_POLL_MS, LATE_LIMIT_MS, LATE_POLL_MS } from "./feature-tracking.ts";
 import { orpc } from "./orpc.ts";
+import { type Placement, reloadList } from "./reload-list.ts";
+import { keepInput } from "./sync-lots.ts";
+import { trackLot } from "./sync-store.ts";
 import { useBatchTracking } from "./use-batch-tracking.ts";
-import { type Placement, reloadList, useIndexWait } from "./use-index-wait.ts";
 import { useStorageScope } from "./use-storage-scope.ts";
+import { useUnauthorizedExit } from "./use-unauthorized-exit.ts";
 
 /** Ce qu'une écriture sait d'elle-même : sert à l'étape d'envoi, au bloc de la page et au retour à la liste. */
 export interface WriteMeta {
@@ -52,15 +52,13 @@ export interface WriteMeta {
 export const STACK_LOT_TARGET = "stack-lot";
 /** Cible d'un lot de décisions acceptées (TK-115h) : sans brouillon. */
 export const ADR_LOT_TARGET = "adr-lot";
-/** Lot encore en vol : enfilé, appliqué à la tête de travail (`applied`) ou en cours de commit. */
-const IN_FLIGHT: readonly string[] = ["queued", "applied", "committing"];
+/** Lot encore en vol : enfilé ou en cours de commit. `applied` est un succès : la spec est écrite (TK-144). */
+const IN_FLIGHT: readonly string[] = ["queued", "committing"];
 
-export type WritePhase = "idle" | "sending" | "tracking" | "indexing" | "late" | "failed" | "saved";
+export type WritePhase = "idle" | "sending" | "tracking" | "failed" | "saved";
 export interface SavedInfo {
   meta: WriteMeta;
   commitSha: string | null;
-  /** L'index a rattrapé l'écriture mais n'est plus lisible. */
-  indexFailed: boolean;
   placement: Placement | null;
 }
 export interface WriteState {
@@ -86,9 +84,9 @@ const IDLE: WriteState = {
   failure: null,
   saved: null,
 };
-const ACTIVE: WritePhase[] = ["sending", "tracking", "indexing"];
-/** Le lot est écrit dans la spec : le brouillon n'a plus de raison d'être et la liste rattrape. */
-export const WRITTEN_PHASES: WritePhase[] = ["indexing", "late", "saved"];
+const ACTIVE: WritePhase[] = ["sending", "tracking"];
+/** Le lot est écrit dans la spec : le brouillon n'a plus de raison d'être. */
+export const WRITTEN_PHASES: WritePhase[] = ["saved"];
 
 /** Envoi du lot : l'entrée de `specBatch.submit`, ou un appel dédié qui rend le même lot (« Choisir », TK-115). */
 type Sending =
@@ -151,6 +149,10 @@ const newKey = (): string => `feature-${crypto.randomUUID()}`;
 interface Core {
   projectId: string;
   scope: StorageScope | null;
+  queryClient: QueryClient;
+  filters: WriteOptions["filters"];
+  setState: Dispatch<SetStateAction<WriteState>>;
+  inputRef: MutableRefObject<SpecBatchSubmitInput | null>;
   update: (next: Partial<WriteState>) => void;
   busy: MutableRefObject<boolean>;
   keyRecord: MutableRefObject<KeyRecord | null>;
@@ -158,8 +160,10 @@ interface Core {
 }
 
 /** État de l'écriture, drapeau « occupé » lisible tout de suite (double clic) et mémoire de la clé d'idempotence. */
-function useWriteCore(projectId: string) {
+function useWriteCore(projectId: string, filters: WriteOptions["filters"]) {
   const scope = useStorageScope();
+  const queryClient = useQueryClient();
+  const inputRef = useRef<SpecBatchSubmitInput | null>(null);
   const [state, setState] = useState<WriteState>(IDLE);
   const busy = useRef(false);
   const keyRecord = useRef<KeyRecord | null>(null);
@@ -168,11 +172,72 @@ function useWriteCore(projectId: string) {
     if (next.phase) busy.current = ACTIVE.includes(next.phase);
     setState((current) => ({ ...current, ...next }));
   }, []);
-  return { state, setState, core: { projectId, scope, update, busy, keyRecord, metaRef } as Core };
+  const core: Core = {
+    projectId,
+    scope,
+    queryClient,
+    filters,
+    setState,
+    inputRef,
+    update,
+    busy,
+    keyRecord,
+    metaRef,
+  };
+  return { state, core };
+}
+
+/** Ce que la liste dit de la ligne enregistrée : une suppression ou un lot n'ont pas de ligne à montrer. */
+function placementOf(meta: WriteMeta, found: Placement): Placement {
+  return meta.kind === "delete" || meta.count ? "none" : found;
+}
+
+/** Lot écrit dans la spec (`applied`, ou déjà `committed`) : brouillon effacé, liste relue, lot suivi par l'indicateur. */
+function useWritten(core: Core) {
+  const { projectId, scope, queryClient, filters, setState, update, keyRecord, metaRef } = core;
+  return useCallback(
+    (batch: SpecBatchOutput, meta: WriteMeta) => {
+      const specId = writtenId(meta, batch);
+      const written = { ...meta, specId };
+      metaRef.current = written;
+      clearDraft(projectId, meta.target);
+      markWritten(projectId, meta.target);
+      clearPending(projectId);
+      keyRecord.current = null;
+      const committed = batch.status === "committed";
+      const saved: SavedInfo = {
+        meta: written,
+        commitSha: committed ? batch.commitSha : null,
+        placement: null,
+      };
+      update({ phase: "saved", meta: written, batch, batchId: batch.id, slow: false, saved });
+      void queryClient.invalidateQueries({ queryKey: orpc.spec.key() });
+      if (!committed) {
+        const input = core.inputRef.current;
+        const lot = { batchId: batch.id, title: meta.title, specId, count: meta.count };
+        const kept = input ? keepInput(input) : undefined;
+        trackLot(
+          projectId,
+          scope,
+          { ...lot, savedAt: new Date().toISOString(), input: kept },
+          "applied",
+        );
+      }
+      void reloadList(queryClient, written, filters()).then((found) => {
+        const placement = placementOf(written, found);
+        setState((current) =>
+          current.saved ? { ...current, saved: { ...current.saved, placement } } : current,
+        );
+      });
+    },
+    [core, filters, keyRecord, metaRef, projectId, queryClient, scope, setState, update],
+  );
 }
 
 /** Issues d'un lot : échec (la clé est reprise seulement après une absence de réponse), écrit, en cours. */
-function useBatchOutcomes({ projectId, scope, update, keyRecord, metaRef }: Core) {
+function useBatchOutcomes(core: Core) {
+  const { projectId, scope, update, keyRecord, metaRef } = core;
+  const written = useWritten(core);
   const fail = useCallback(
     (failure: SaveFailure) => {
       clearPending(projectId);
@@ -187,18 +252,13 @@ function useBatchOutcomes({ projectId, scope, update, keyRecord, metaRef }: Core
   const onBatch = useCallback(
     (batch: SpecBatchOutput) => {
       const meta = metaRef.current;
-      if (batch.status === "committed" && meta) {
-        const specId = writtenId(meta, batch);
-        metaRef.current = { ...meta, specId };
-        clearDraft(projectId, meta.target);
-        clearPending(projectId);
-        keyRecord.current = null;
-        update({ phase: "indexing", meta: metaRef.current, batch, batchId: batch.id, slow: false });
+      if ((batch.status === "applied" || batch.status === "committed") && meta) {
+        written(batch, meta);
       } else if (batch.status === "failed" || batch.status === "conflict") {
         fail({ source: "batch", batch });
       } else update({ batch });
     },
-    [fail, keyRecord, metaRef, projectId, update],
+    [fail, metaRef, update, written],
   );
 
   /** Réponse de `submit` : un lot non terminal est suivi (marqueur local), un lot terminal est traité tout de suite. */
@@ -206,7 +266,7 @@ function useBatchOutcomes({ projectId, scope, update, keyRecord, metaRef }: Core
     (meta: WriteMeta, batch: SpecBatchOutput) => {
       const specId = writtenId(meta, batch);
       metaRef.current = { ...meta, specId };
-      // `applied` (contrat 3.21.0) : en tête de travail, commit à venir ; ce n'est pas un état terminal.
+      // `applied` (contrat 3.21.0) : écrit en tête de travail, commit à venir ; la spec est écrite, c'est un succès.
       if (!IN_FLIGHT.includes(batch.status)) {
         update({ meta: metaRef.current, batch, batchId: batch.id });
         return onBatch(batch);
@@ -217,18 +277,6 @@ function useBatchOutcomes({ projectId, scope, update, keyRecord, metaRef }: Core
     [metaRef, onBatch, projectId, scope, update],
   );
   return { fail, onBatch, onReply };
-}
-
-/** `UNAUTHORIZED` : session perdue -> /login, session sans organisation -> /organizations, sans texte d'erreur. */
-function useUnauthorizedExit() {
-  const router = useRouter();
-  return useCallback(async () => {
-    const { data } = await authClient.getSession();
-    const toOrganizations = data !== null && !data.session.activeOrganizationId;
-    // Sortie vers /login : plus aucun brouillon ni marqueur sur l'appareil, et le démontage de la page ne les réécrit pas.
-    if (!toOrganizations) endFeatureSession();
-    router.replace(toOrganizations ? "/organizations" : "/login");
-  }, [router]);
 }
 
 function useSubmit(
@@ -249,7 +297,10 @@ function useSubmit(
       metaRef.current = meta;
       busy.current = true;
       update({ ...IDLE, phase: "sending", meta });
-      const sent = request.send ? request.send(key) : mutation.mutateAsync(request.build(key));
+      core.inputRef.current = request.build ? request.build(key) : null;
+      const sent = request.send
+        ? request.send(key)
+        : mutation.mutateAsync(core.inputRef.current as SpecBatchSubmitInput);
       sent.then(
         (batch) => outcomes.onReply(meta, batch),
         (error: unknown) => {
@@ -260,11 +311,11 @@ function useSubmit(
         },
       );
     },
-    [busy, exit, keyRecord, metaRef, mutation, outcomes, update],
+    [busy, core, exit, keyRecord, metaRef, mutation, outcomes, update],
   );
 }
 
-/** Suivi du lot : relectures de `specBatch.get` pendant 60 s, puis « prend plus de temps » (l'écriture continue). */
+/** Suivi d'un lot en file : relectures de `specBatch.get` (300 ms, ×1,5, 2 s) pendant 60 s, puis « prend plus de temps ». */
 function useBatchFollowUp(
   { projectId, update }: Core,
   state: WriteState,
@@ -285,51 +336,6 @@ function useBatchFollowUp(
   });
 }
 
-/**
- * Attente de l'index : `spec.head` toutes les 2 s pendant 30 s (« indexing »), puis, si la liste n'est pas à jour
- * (« late »), toutes les 5 s pendant 2 minutes (S-feature-form §4.6). Chaque rattrapage relit la liste.
- */
-function useIndexFollowUp(
-  { projectId, update, metaRef }: Core,
-  setState: Dispatch<SetStateAction<WriteState>>,
-  state: WriteState,
-  filters: WriteOptions["filters"],
-) {
-  const queryClient = useQueryClient();
-  const commitSha = state.batch?.commitSha ?? null;
-  const onCaughtUp = (head: { status: string }) => {
-    const meta = metaRef.current;
-    if (!meta) return;
-    const indexFailed = head.status === "failed";
-    update({ phase: "saved", saved: { meta, commitSha, indexFailed, placement: null } });
-    void reloadList(queryClient, meta, filters(), indexFailed).then((found) => {
-      // Une fonctionnalité supprimée ou un lot n'ont pas de ligne à montrer : le focus va au titre de la page.
-      const placement = meta.kind === "delete" || meta.count ? "none" : found;
-      setState((current) =>
-        current.saved ? { ...current, saved: { ...current.saved, placement } } : current,
-      );
-    });
-  };
-  useIndexWait({
-    projectId,
-    active: state.phase === "indexing",
-    commitSha,
-    pollMs: INDEX_POLL_MS,
-    limitMs: INDEX_LIMIT_MS,
-    onCaughtUp,
-    onLate: () => update({ phase: "late" }),
-  });
-  useIndexWait({
-    projectId,
-    active: state.phase === "late",
-    commitSha,
-    pollMs: LATE_POLL_MS,
-    limitMs: LATE_LIMIT_MS,
-    pauseHidden: true,
-    onCaughtUp,
-  });
-}
-
 /** Reprise au rechargement : l'écriture repart du marqueur local, sans nouvel envoi. */
 function useResume({ busy, metaRef, update }: Core) {
   return useCallback(
@@ -345,21 +351,18 @@ function useResume({ busy, metaRef, update }: Core) {
 
 /**
  * Écriture d'une fonctionnalité au niveau de la page (elle survit à la fermeture du formulaire) : envoi par
- * `specBatch.submit`, suivi du lot, attente de l'index puis retour à la liste (S-feature-form §4.4 à §5.7).
+ * `specBatch.submit`, suivi d'un lot en file, puis retour à la liste dès que le lot est appliqué (S-feature-form §4.4 à §5.7).
  */
 export function useFeatureWrite({ projectId, filters }: WriteOptions) {
-  const { state, setState, core } = useWriteCore(projectId);
+  const { state, core } = useWriteCore(projectId, filters);
   const { update, busy, keyRecord } = core;
   const outcomes = useBatchOutcomes(core);
   const exit = useUnauthorizedExit();
   const tracking = useBatchFollowUp(core, state, outcomes, exit);
-  useIndexFollowUp(core, setState, state, filters);
   return {
     ...state,
     projectId,
     busy: ACTIVE.includes(state.phase),
-    /** L'index n'a pas rattrapé la dernière écriture : une action sur place partirait d'une version périmée. */
-    behind: state.phase === "late",
     submit: useSubmit(core, outcomes, exit),
     resume: useResume(core),
     /** Clé d'idempotence de l'envoi en cours ou réutilisable, gardée avec le brouillon. */
@@ -369,9 +372,7 @@ export function useFeatureWrite({ projectId, filters }: WriteOptions) {
       update({ slow: false });
       tracking.restart();
     },
-    /** « Actualiser la liste » : rouvre une fenêtre d'attente de l'index. */
-    refreshIndex: () => update({ phase: "indexing" }),
-    /** Efface l'échec, la confirmation ou l'état d'attente de l'index (sans effet pendant une écriture). */
+    /** Efface l'échec ou la confirmation (sans effet pendant une écriture). */
     dismiss: () => {
       if (!busy.current) update({ ...IDLE });
     },

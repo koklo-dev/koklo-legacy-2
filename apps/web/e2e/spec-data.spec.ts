@@ -522,7 +522,7 @@ test.describe("parcours de l'écran Données", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
-  test("formulaire : erreurs en résumé puis enregistrement d'une table, toast avec le commit, ligne ajoutée", async ({
+  test("formulaire : erreurs en résumé puis enregistrement d'une table, toast, ligne ajoutée", async ({
     page,
   }) => {
     // Jeu de démo : la table créée tombe sur la première page (dans le volume, elle serait la 81e).
@@ -537,7 +537,7 @@ test.describe("parcours de l'écran Données", () => {
       .getByRole("textbox", { name: /^Champs/ })
       .fill("id · uuid · clé primaire\nnote · entier · 1 à 5");
     await dialog.getByRole("button", { name: "Enregistrer dans la spec" }).click();
-    await expect(page.getByText(/T-avis-client enregistrée dans la spec · commit/)).toBeVisible();
+    await expect(page.getByText(/T-avis-client enregistrée dans la spec$/)).toBeVisible();
     await expect(page.locator("[data-spec-id='T-avis-client']")).toBeVisible();
     const writes = await specWritesSeen();
     expect(writes.find((w) => w.kind === "submit")?.operations).toMatchObject([

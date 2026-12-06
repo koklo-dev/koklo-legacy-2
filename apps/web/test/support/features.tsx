@@ -26,6 +26,8 @@ export const INSTALLATION_ID = "01900000-0000-7000-8000-0000000000e1";
 export const head = (over: Record<string, unknown> = {}) => ({
   branch: "main",
   commitSha: SHA,
+  pending: false,
+  committedSha: SHA,
   status: "ready",
   errorCode: null,
   indexedAt: "2026-10-30T12:00:00.000Z",

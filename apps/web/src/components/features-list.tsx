@@ -1,11 +1,11 @@
 "use client";
 
-import type { FeatureSummary } from "@koklo/contract";
 import {
   CountBar,
   IdTag,
   ListFooter,
   ListRow,
+  Pill,
   PriorityIndicator,
   ValidationStatus,
   VirtualList,
@@ -17,6 +17,7 @@ import {
   priorityLevel,
   validationStatus,
 } from "../lib/feature-labels.ts";
+import type { FeatureRowItem } from "../lib/features-pending-row.ts";
 import { PAGE_SIZE } from "../lib/use-features.ts";
 import type { useListFooter } from "../lib/use-features-list.ts";
 
@@ -24,8 +25,10 @@ type Footer = ReturnType<typeof useListFooter>;
 
 const NOUN = { one: "fonctionnalité", other: "fonctionnalités" };
 
+const PENDING_KEY = "enregistrement-en-cours";
+
 interface RowProps {
-  feature: FeatureSummary;
+  feature: FeatureRowItem;
   href: string;
   onOpen: (specId: string) => void;
 }
@@ -36,7 +39,7 @@ function plainClick(event: MouseEvent): boolean {
 }
 
 /** Priorité avec son libellé (112 px) puis validation du client (maquette 10 l.193-194) : jamais une couleur seule. */
-function RowStatus({ feature }: { feature: FeatureSummary }) {
+function RowStatus({ feature }: { feature: FeatureRowItem }) {
   return (
     <>
       <PriorityIndicator
@@ -56,30 +59,42 @@ function RowStatus({ feature }: { feature: FeatureSummary }) {
  * sur la ligne ouvre la fiche comme lui.
  */
 function FeatureRow({ feature, href, onOpen }: RowProps) {
+  // Création pas encore écrite : ni identifiant ni lien, la fiche n'existe pas encore.
+  const provisional = feature.specId === "";
   return (
     <ListRow
       as="div"
-      leading={<IdTag className="shrink-0">{feature.specId}</IdTag>}
+      {...(provisional ? {} : { leading: <IdTag className="shrink-0">{feature.specId}</IdTag> })}
       title={
-        <a
-          href={href}
-          tabIndex={-1}
-          title={feature.title}
-          data-feature-link={feature.specId}
-          className="block truncate underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-none"
-          onClick={(event) => {
-            event.stopPropagation();
-            if (!plainClick(event)) return;
-            event.preventDefault();
-            onOpen(feature.specId);
-          }}
-        >
-          {feature.title}
-        </a>
+        provisional ? (
+          <span className="block truncate">{feature.title}</span>
+        ) : (
+          <a
+            href={href}
+            tabIndex={-1}
+            title={feature.title}
+            data-feature-link={feature.specId}
+            className="block truncate underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-none"
+            onClick={(event) => {
+              event.stopPropagation();
+              if (!plainClick(event)) return;
+              event.preventDefault();
+              onOpen(feature.specId);
+            }}
+          >
+            {feature.title}
+          </a>
+        )
       }
       subtitle={
         <>
-          <span>{criteriaLabel(feature.criteriaCount)}</span>
+          {feature.pending ? (
+            <Pill size="xs" tone="muted">
+              Enregistrement…
+            </Pill>
+          ) : (
+            <span>{criteriaLabel(feature.criteriaCount)}</span>
+          )}
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 md:hidden">
             <RowStatus feature={feature} />
           </span>
@@ -119,7 +134,7 @@ function useFooterFocus(frame: RefObject<HTMLElement | null>): boolean {
 }
 
 interface ListProps {
-  items: FeatureSummary[];
+  items: readonly FeatureRowItem[];
   total: number;
   offset: number;
   stale: boolean;
@@ -173,11 +188,11 @@ export function FeaturesList({
         items={items}
         total={total}
         startIndex={offset}
-        getItemKey={(feature) => feature.specId}
+        getItemKey={(feature) => feature.specId || PENDING_KEY}
         renderItem={(feature) => (
           <FeatureRow feature={feature} href={hrefFor(feature.specId)} onOpen={onOpen} />
         )}
-        onActivate={(feature) => onOpen(feature.specId)}
+        onActivate={(feature) => (feature.specId ? onOpen(feature.specId) : undefined)}
         {...(selected ? { selectedKey: selected } : {})}
         {...(centerOn ? { centerOnKey: centerOn } : {})}
         className="h-auto max-h-[600px]"

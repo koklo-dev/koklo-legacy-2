@@ -1,9 +1,9 @@
 ---
 title: Relire et compléter le cahier technique
 audience: functional
-doc_version: 0.2.0
+doc_version: 0.3.0
 status: draft
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-06
 covers_release: unreleased
 sources: []
 covers_commit: c2322e2c
@@ -42,7 +42,7 @@ covers_commit: c2322e2c
 
    ![Relecture des choix à trancher, thème clair](../../../design/screens/captures/S-spec-technical/choices-review-light.png)
 
-   Un choix se tranche aussi un par un. Onglet **Stack** : ouvrez-le, comparez les **Options comparées**, puis cliquez **Choisir** suivi du nom de l'option. Le choix est enregistré aussitôt (« Choix enregistré »). Pendant que la liste rattrape l'écriture (« la liste n'est pas encore à jour »), les boutons **Choisir** sont indisponibles quelques instants.
+   Un choix se tranche aussi un par un. Onglet **Stack** : ouvrez-le, comparez les **Options comparées**, puis cliquez **Choisir** suivi du nom de l'option. Le choix est enregistré aussitôt (« Choix enregistré ») : vous pouvez enchaîner le suivant sans attendre. L'indicateur de l'en-tête dit où en est la spec : « Enregistré » quelques secondes, puis « Synchronisation avec GitHub… », puis « À jour » quand l'écriture est dans le dépôt. Si une écriture échoue après coup, un bandeau « Non enregistré » apparaît avec **Réessayer** et **Annuler**.
 
    ![Choix à trancher et sa fiche, thème clair](../../../design/screens/captures/S-spec-technical/list-stack-fiche-light.png)
 

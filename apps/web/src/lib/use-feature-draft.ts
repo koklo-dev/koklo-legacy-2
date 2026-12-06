@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { clearDraft, type StorageScope, saveDraft } from "./feature-draft.ts";
+import { clearDraft, reopenDraft, type StorageScope, saveDraft } from "./feature-draft.ts";
 import { diffValues, EMPTY_VALUES, type FeatureFormValues } from "./feature-form.ts";
 
 /** Écriture du brouillon 500 ms après la dernière frappe (S-feature-form §5.5). */
@@ -49,6 +49,9 @@ export function useFeatureDraft(options: DraftOptions): { flush: () => boolean }
   }, []);
 
   const { values, baseline, baseCommitSha, enabled } = options;
+  const { projectId, target } = options;
+  // Un formulaire qui s'ouvre reprend la main sur son brouillon, même juste après une écriture aboutie.
+  useEffect(() => reopenDraft(projectId, target), [projectId, target]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: la saisie et la référence relancent l'anti-rebond
   useEffect(() => {
     if (!enabled) return;

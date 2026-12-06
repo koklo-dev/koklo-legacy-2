@@ -8,6 +8,7 @@ import {
   currentSha,
   deletedFeatures,
   handleFeatureWrites,
+  headRevision,
   renamed,
   resetFeatureWrites,
   type WriteMode,
@@ -232,10 +233,9 @@ const headOf = (mode: SpecMode) => {
       return baseHead();
   }
 };
-let writeMode: WriteMode | undefined;
 const baseHead = () => ({
   branch: "main",
-  commitSha: currentSha(writeMode === "indexLate"),
+  ...headRevision(),
   status: "ready",
   errorCode: null as string | null,
   indexedAt: INDEXED_AT,
@@ -348,7 +348,7 @@ function getFeature(mode: FeatureMode, specId: string): Reply {
         ...DETAIL,
         specId,
         title,
-        commitSha: currentSha(writeMode === "indexLate"),
+        commitSha: currentSha(),
       });
     }
   }
@@ -377,7 +377,6 @@ export function handleFeatures(req: IncomingMessage, url: URL, h: Handlers): boo
     h.send(reply(200, reads));
     return true;
   }
-  writeMode = h.scenario.write;
   if (handleSpecReads(req, url, h)) return true;
   if (h.scenario.feature === "loading" && /\/spec\/items\//.test(url.pathname)) {
     // Lecture d'édition retenue jusqu'à POST /__release : état « chargement de la fonctionnalité ».
@@ -402,7 +401,6 @@ export function handleFeatures(req: IncomingMessage, url: URL, h: Handlers): boo
     h.send(typed(404, "NOT_FOUND"));
     return true;
   }
-  writeMode = h.scenario.write;
   answerRead(h, effectiveMode(h.scenario), url, specId, isFeatures);
   return true;
 }

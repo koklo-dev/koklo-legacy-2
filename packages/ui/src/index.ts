@@ -119,6 +119,7 @@ export * from "./components/stat-card.tsx";
 export * from "./components/status-badge.tsx";
 export * from "./components/summary-card.tsx";
 export * from "./components/switch.tsx";
+export * from "./components/sync-status.tsx";
 export * from "./components/table.tsx";
 export * from "./components/tabs.tsx";
 export * from "./components/tag-input.tsx";

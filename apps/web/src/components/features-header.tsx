@@ -10,7 +10,8 @@ import type { ReactNode, Ref } from "react";
 import type { HeaderTabCount } from "../lib/features-header-state.ts";
 import { FEATURES_TABS, type FeaturesTab, TAB_LABELS } from "../lib/features-tab.ts";
 import { projectPath, specPath } from "../lib/shell-routes.ts";
-import { ageOf } from "../lib/spec-age.ts";
+import type { HeaderHead } from "../lib/spec-age.ts";
+import { syncHeaderProps } from "./project-sync-status.tsx";
 import { ShellLink } from "./shell-link.tsx";
 
 /** Icône de 16 px de chaque onglet (maquette 10 l.670, tabDef). */
@@ -22,9 +23,7 @@ const TAB_ICONS: Record<FeaturesTab, IconName> = {
 };
 
 /** Ce que l'en-tête lit de `spec.head` : l'identifiant du commit, la date d'indexation et le nombre de fonctionnalités. */
-export interface FeaturesHead {
-  commitSha: string;
-  indexedAt: string;
+export interface FeaturesHead extends HeaderHead {
   counts: { features: number };
 }
 
@@ -113,9 +112,7 @@ export function FeaturesHeader({
         : {})}
       {...(summary ? { summary, summaryOwnLine: true } : {})}
       {...(summary && summaryId ? { summaryId } : {})}
-      {...(team && head
-        ? { sha: { value: head.commitSha.slice(0, 7), age: ageOf(head.indexedAt) } }
-        : {})}
+      {...syncHeaderProps(projectId, head, team)}
       {...(secondaryActions ? { secondaryActions } : {})}
       {...(primaryAction ? { primaryAction } : {})}
       tabs={tabsOf(

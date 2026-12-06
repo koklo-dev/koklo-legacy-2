@@ -24,7 +24,7 @@ export function deleteEntry(
     del: model.del,
     specId,
     title: baseline.title.trim(),
-    disabled: write.busy || (model.mine && write.phase === "late"),
+    disabled: write.busy,
     explained: write.busy && !model.mine,
   };
 }

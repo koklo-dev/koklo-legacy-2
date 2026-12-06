@@ -6,6 +6,7 @@ import { draftKey, readPending, savePending } from "../src/lib/feature-draft.ts"
 import { serveClient } from "./support/client-space.tsx";
 import {
   advance,
+  appliedBatch,
   BATCH_ID,
   batch,
   CREATED_ID,
@@ -44,13 +45,7 @@ import {
   summary,
 } from "./support/features.tsx";
 import { findNamed } from "./support/wait.ts";
-import {
-  apiError,
-  polyfillRadix,
-  procedures,
-  resetWebMocks,
-  watchUrl,
-} from "./support/web-mocks.ts";
+import { polyfillRadix, procedures, resetWebMocks, watchUrl } from "./support/web-mocks.ts";
 
 vi.mock("next/navigation", async () => {
   const m = await import("./support/web-mocks.ts");
@@ -133,26 +128,25 @@ const steps = (panel: ReturnType<typeof within>) =>
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: suite de cas, un test par comportement
 describe("Lot en attente : specBatch.get en backoff (§4.4)", () => {
-  it("première relecture 1,5 s après la réponse, puis x1,5 : 2,25 s, 3,375 s, plafond 5 s", async () => {
+  it("première relecture 300 ms après la réponse, puis x1,5 : 450 ms, 675 ms, plafond 2 s", async () => {
     submitReplies(queuedBatch());
     await fillAndSave();
-    await advance(1400);
+    await advance(250);
     expect(getTimes).toHaveLength(0);
-    // 1,5 + 2,25 + 3,375 + 5 + 5 s : la quatrième relecture arrive à 12,1 s, la cinquième à 17,1 s.
-    await advance(18 * SECOND);
-    expect(getTimes.length).toBeGreaterThanOrEqual(5);
+    // 0,3 + 0,45 + 0,675 + 1,01 + 1,52 s, puis 2 s : huit relectures avant 10 s.
+    await advance(10 * SECOND);
+    expect(getTimes.length).toBeGreaterThanOrEqual(7);
     const g = deltas(getTimes);
-    expect(g[0]).toBeGreaterThanOrEqual(1500 - 50);
-    expect(g[0]).toBeLessThan(1500 + TOL);
+    expect(g[0]).toBeGreaterThanOrEqual(300 - 50);
+    expect(g[0]).toBeLessThan(300 + TOL);
     const spacing = gaps(getTimes);
-    expect(spacing[0]).toBeGreaterThanOrEqual(2250 - 50);
-    expect(spacing[0]).toBeLessThan(2250 + TOL);
-    expect(spacing[1]).toBeGreaterThanOrEqual(3375 - 50);
-    expect(spacing[1]).toBeLessThan(3375 + TOL);
-    expect(spacing.length).toBeGreaterThanOrEqual(4);
-    for (const gap of spacing.slice(2)) {
-      expect(gap).toBeGreaterThanOrEqual(5000 - 50);
-      expect(gap).toBeLessThan(5000 + TOL);
+    expect(spacing[0]).toBeGreaterThanOrEqual(450 - 50);
+    expect(spacing[0]).toBeLessThan(450 + TOL);
+    expect(spacing[1]).toBeGreaterThanOrEqual(675 - 50);
+    expect(spacing[1]).toBeLessThan(675 + TOL);
+    for (const gap of spacing.slice(4)) {
+      expect(gap).toBeGreaterThanOrEqual(2000 - 50);
+      expect(gap).toBeLessThan(2000 + TOL);
     }
   });
 
@@ -173,8 +167,8 @@ describe("Lot en attente : specBatch.get en backoff (§4.4)", () => {
     await fillAndSave();
     await advance(62 * SECOND);
     const count = getTimes.length;
-    expect(count).toBeGreaterThanOrEqual(12);
-    expect(count).toBeLessThanOrEqual(14);
+    expect(count).toBeGreaterThanOrEqual(30);
+    expect(count).toBeLessThanOrEqual(36);
     expect(Math.max(...deltas(getTimes))).toBeLessThanOrEqual(60 * SECOND + TOL);
     await advance(60 * SECOND);
     expect(getTimes).toHaveLength(count);
@@ -183,7 +177,7 @@ describe("Lot en attente : specBatch.get en backoff (§4.4)", () => {
   it("onglet masqué : relectures suspendues ; onglet visible : reprise", async () => {
     submitReplies(queuedBatch());
     await fillAndSave();
-    await advance(2 * SECOND);
+    await advance(SECOND);
     setTabVisibility(false);
     focusManager.setFocused(false);
     await advance(100);
@@ -203,10 +197,10 @@ describe("Lot en attente : specBatch.get en backoff (§4.4)", () => {
     expect(liveText()).toContain(`${CREATED_ID} en cours de création.`);
     expect(steps(panel)[0]).toHaveTextContent(/Envoi.*Terminé/);
     expect(steps(panel)[1]).toHaveTextContent(/Écriture dans la spec.*En attente de son tour/);
-    expect(steps(panel)[2]).toHaveTextContent(/Mise à jour de la liste.*À faire/);
+    expect(steps(panel)).toHaveLength(2);
   });
 
-  it("committing : « Écriture en cours… » ; puis committed : étape 2 terminée, version connue de l'équipe", async () => {
+  it("committing : « Écriture en cours… » ; puis committed : panneau fermé, version connue de l'équipe", async () => {
     submitReplies(queuedBatch());
     getReply = () => committingBatch();
     const panel = await fillAndSave();
@@ -215,12 +209,9 @@ describe("Lot en attente : specBatch.get en backoff (§4.4)", () => {
     expect(steps(panel)[1]).toHaveTextContent(/Écriture dans la spec.*Écriture en cours…/);
     getReply = () => batch();
     await advance(6 * SECOND);
-    await waitFor(() => expect(steps(panel)[1]).toHaveTextContent(/Terminé/));
-    expect(
-      within(panel.getByRole("list", { name: "Avancement de l'enregistrement" })).getByLabelText(
-        `Version de la spec ${NEW_SHORT_SHA}`,
-      ),
-    ).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const block = await screen.findByRole("group", { name: "Enregistrement terminé" });
+    expect(within(block).getByLabelText(`Version de la spec ${NEW_SHORT_SHA}`)).toBeVisible();
   });
 
   it("le suivi se termine dès que le lot est terminal : plus de relecture après committed", async () => {
@@ -283,36 +274,20 @@ describe("Dépassement des 60 s : pas d'erreur (§4.4)", () => {
 });
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: suite de cas, un test par comportement
-describe("Succès : attente de l'index puis retour à la liste (§4.5, §5.6)", () => {
-  it("lot déjà committed à la réponse : aucune relecture du lot, version affichée, étape 3 « La liste se met à jour… »", async () => {
-    submitReplies(batch());
-    const panel = await fillAndSave();
-    await waitFor(() => expect(steps(panel)[2]).toHaveTextContent(/La liste se met à jour…/));
-    expect(steps(panel)[1]).toHaveTextContent(/Terminé/);
-    expect(getTimes).toHaveLength(0);
-    expect(panel.getByLabelText(`Version de la spec ${NEW_SHORT_SHA}`)).toBeVisible();
-  });
-
-  it("relit spec.head toutes les 2 s jusqu'à ce que son commitSha soit celui du lot", async () => {
+describe("Succès : retour à la liste dès que le lot est écrit (§4.5, §5.6)", () => {
+  it("lot déjà committed à la réponse : aucune relecture du lot ni de spec.head, panneau fermé, version affichée", async () => {
     submitReplies(batch());
     await fillAndSave();
-    await advance(1000);
-    headTimes.length = 0;
-    await advance(9 * SECOND);
-    expect(headTimes.length).toBeGreaterThanOrEqual(3);
-    expect(headTimes.length).toBeLessThanOrEqual(6);
-    for (const gap of gaps(headTimes)) {
-      expect(gap).toBeGreaterThanOrEqual(2000 - 100);
-      expect(gap).toBeLessThan(2000 + TOL);
-    }
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(getTimes).toHaveLength(0);
+    const block = await screen.findByRole("group", { name: "Enregistrement terminé" });
+    expect(within(block).getByLabelText(`Version de la spec ${NEW_SHORT_SHA}`)).toBeVisible();
   });
 
   it("index à jour : panneau fermé, annonce « F-004 « Titre » créée. » dans la région unique, liste relue du début", async () => {
     submitReplies(batch());
-    await fillAndSave();
-    await advance(3 * SECOND);
     indexCatchesUp();
-    await advance(4 * SECOND);
+    await fillAndSave();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(liveText()).toContain(`${CREATED_ID} « ${NEW_TITLE} » créée.`);
     expect(statusRegions()).toHaveLength(1);
@@ -324,9 +299,8 @@ describe("Succès : attente de l'index puis retour à la liste (§4.5, §5.6)", 
 
   it("le bloc de confirmation : version de la spec (équipe), « Voir la fiche », « Fermer » ; jamais un toast", async () => {
     submitReplies(batch());
-    await fillAndSave();
     indexCatchesUp();
-    await advance(4 * SECOND);
+    await fillAndSave();
     await waitFor(() =>
       expect(liveRegion()).toHaveTextContent(`${CREATED_ID} « ${NEW_TITLE} » créée.`),
     );
@@ -341,9 +315,8 @@ describe("Succès : attente de l'index puis retour à la liste (§4.5, §5.6)", 
 
   it("le focus va sur le lien du titre de la ligne enregistrée", async () => {
     submitReplies(batch());
-    await fillAndSave();
     indexCatchesUp();
-    await advance(4 * SECOND);
+    await fillAndSave();
     await waitFor(() => expect(screen.getByRole("link", { name: NEW_TITLE })).toHaveFocus());
   });
 
@@ -416,107 +389,58 @@ describe("Succès : attente de l'index puis retour à la liste (§4.5, §5.6)", 
     expect(liveText()).toContain("F-001 « Connexion modifiée » enregistrée.");
     expect(submitInputs()).toHaveLength(1);
   });
-
-  it("l'index rattrape le commit mais passe en échec (spec_too_large) : écran de l'index en échec et phrase d'enregistrement", async () => {
-    submitReplies(batch());
-    await fillAndSave();
-    headValue = head({ commitSha: NEW_SHA, status: "failed", errorCode: "spec_too_large" });
-    procedures.specListFeatures.mockRejectedValue(
-      apiError("SPEC_INDEX_FAILED", { errorCode: "spec_too_large" }),
-    );
-    await advance(5 * SECOND);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(liveText()).toContain(
-      "Votre modification a été enregistrée, mais la spec n'a pas pu être relue.",
-    );
-    expect(await screen.findByText("La spec n'a pas pu être lue")).toBeVisible();
-  });
 });
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: suite de cas, un test par comportement
-describe("Index en retard (§4.6)", () => {
-  it("après 30 s sans rattrapage : étape 3 « Pas encore à jour », phrase rassurante, aucune alerte", async () => {
-    submitReplies(batch());
-    const panel = await fillAndSave();
-    await advance(31 * SECOND);
-    await waitFor(() => expect(steps(panel)[2]).toHaveTextContent(/Pas encore à jour/));
-    expect(
-      panel.getByText(
-        "Votre modification est enregistrée. La liste se mettra à jour dans un instant.",
-      ),
-    ).toBeVisible();
-    expect(panel.queryByRole("alert")).toBeNull();
-    expect(panel.getByRole("button", { name: "Actualiser la liste" })).toBeVisible();
-    expect(panel.getByRole("button", { name: "Annuler" })).toBeVisible();
-    expect(statusRegions()).toHaveLength(1);
-  });
-
-  it("jusque-là, spec.head est relu environ toutes les 2 s (borne 30 s)", async () => {
-    submitReplies(batch());
-    await fillAndSave();
-    await advance(1000);
-    headTimes.length = 0;
-    await advance(29 * SECOND);
-    expect(headTimes.length).toBeGreaterThanOrEqual(12);
-    expect(headTimes.length).toBeLessThanOrEqual(16);
-  });
-
-  it("« Actualiser la liste » relit spec.head ; une fois à jour, retour à la liste", async () => {
-    submitReplies(batch());
-    const panel = await fillAndSave();
-    await advance(31 * SECOND);
-    // Erreur de test corrigée (Green 48e-1) : `indexCatchesUp()` remplace l'implémentation qui alimente
-    // `headTimes`, qui ne peut donc plus grandir ; on compte les appels du mock lui-même.
-    const before = procedures.specHead.mock.calls.length;
+describe("Lot appliqué : un succès, sans attendre l'index (TK-144, B901)", () => {
+  it("submit rend applied : panneau fermé tout de suite, brouillon effacé, liste relue, spec.head non relu en boucle", async () => {
+    submitReplies(appliedBatch());
     indexCatchesUp();
-    await user().click(await panel.findByRole("button", { name: "Actualiser la liste" }));
-    await advance(3 * SECOND);
-    expect(procedures.specHead.mock.calls.length).toBeGreaterThan(before);
+    await fillAndSave();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(liveText()).toContain(`${CREATED_ID} « ${NEW_TITLE} » créée.`);
+    await waitFor(() => expect(localStorage.getItem(draftKey(PROJECT_ID, "new"))).toBeNull());
+    const last = inputsOf(procedures.specListFeatures).at(-1) ?? {};
+    expect(last).not.toHaveProperty("cursor");
+    expect(getTimes).toHaveLength(0);
+    const reads = headTimes.length;
+    await advance(20 * SECOND);
+    expect(headTimes.length - reads).toBeLessThanOrEqual(3);
+  });
+
+  it("applied : aucune ligne « Version de la spec » (aucun commit encore)", async () => {
+    submitReplies(appliedBatch());
+    await fillAndSave();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const block = await screen.findByRole("group", { name: "Enregistrement terminé" });
+    expect(within(block).queryByText("Version de la spec")).toBeNull();
+  });
+
+  it("queued puis applied à la 2e relecture : succès, premier get à 300 ms", async () => {
+    submitReplies(queuedBatch());
+    let reads = 0;
+    getReply = () => (++reads < 2 ? queuedBatch() : appliedBatch());
+    await fillAndSave();
+    await advance(250);
+    expect(getTimes).toHaveLength(0);
+    await advance(1500);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // Le suivi du formulaire s'arrête à `applied` : seul l'indicateur relit ensuite le lot, toutes les 2 s.
+    expect(getTimes.length).toBeGreaterThanOrEqual(2);
+    expect(gaps(getTimes)[0]).toBeLessThan(450 + TOL);
+    // Passé `applied`, une relecture ne revient qu'à 2 s (l'indicateur), jamais au rythme du formulaire.
+    for (const gap of gaps(getTimes).slice(1)) expect(gap).toBeGreaterThanOrEqual(1900);
     expect(liveText()).toContain(`${CREATED_ID} « ${NEW_TITLE} » créée.`);
   });
 
-  it("« Fermer » à ce stade : la page garde l'avis et relit encore spec.head (5 s, 2 min), puis confirme (refactor 48e)", async () => {
-    submitReplies(batch());
-    const panel = await fillAndSave();
-    await advance(31 * SECOND);
-    await closePanel(panel, user());
+  it("deux enregistrements enchaînés sans attendre l'index", async () => {
+    submitReplies(appliedBatch());
+    await fillAndSave();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await screen.findByRole("group", { name: "Enregistrement en cours" })).toBeVisible();
-    expect(liveText()).toContain("La liste se mettra à jour dans un instant.");
-    // L'index rattrape pendant la fenêtre de 2 minutes : confirmation, sans action de l'utilisateur.
-    await advance(40 * SECOND);
-    indexCatchesUp();
-    await advance(6 * SECOND);
-    await waitFor(() => expect(liveText()).toContain(`${CREATED_ID} « ${NEW_TITLE} » créée.`));
-  });
-
-  it("la relecture de la liste en retard s'arrête à 2 minutes, sans erreur, et reprend avec « Actualiser la liste »", async () => {
-    submitReplies(batch());
-    const panel = await fillAndSave();
-    await advance(31 * SECOND);
-    await closePanel(panel, user());
-    await advance(2 * SECOND);
-    const during = procedures.specHead.mock.calls.length;
-    await advance(60 * SECOND);
-    const afterMinute = procedures.specHead.mock.calls.length;
-    expect(afterMinute - during).toBeGreaterThanOrEqual(10);
-    expect(afterMinute - during).toBeLessThanOrEqual(13);
-    await advance(70 * SECOND);
-    const stopped = procedures.specHead.mock.calls.length;
-    await advance(30 * SECOND);
-    expect(procedures.specHead.mock.calls.length).toBe(stopped);
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("button", { name: "Actualiser la liste" })).toBeVisible();
-  });
-
-  it("« Fermer » à ce stade ferme sans perdre l'information : le brouillon a déjà été supprimé", async () => {
-    submitReplies(batch());
-    const panel = await fillAndSave();
-    await advance(31 * SECOND);
-    await closePanel(panel, user());
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(localStorage.getItem(draftKey(PROJECT_ID, "new"))).toBeNull();
+    await user().click(await findNamed("button", "Nouvelle fonctionnalité"));
+    const second = await form();
+    await fillMinimum(second, "Seconde fonctionnalité");
+    await clickSave(second);
+    await waitFor(() => expect(submitInputs()).toHaveLength(2));
   });
 });
 

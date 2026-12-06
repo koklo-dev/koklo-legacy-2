@@ -80,10 +80,7 @@ export function FormMessages(props: MessagesProps) {
       ) : null}
       <Problem model={model} onClose={props.onClose} onCheckList={props.onCheckList} />
       {model.mine && write.slow && write.phase === "tracking" ? (
-        <WaitNotice write={write} slow label="Information" />
-      ) : null}
-      {model.mine && write.phase === "late" ? (
-        <WaitNotice write={write} slow={false} label="Information" />
+        <WaitNotice write={write} label="Information" />
       ) : null}
     </>
   );

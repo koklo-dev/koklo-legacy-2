@@ -16,23 +16,25 @@ function savedTitleOf({ specId, kind, count, lot }: WriteMeta): string | null {
 }
 
 /**
- * Toast de fin d'écriture (maquette 16 l.106-108, l.221) : « F-249 enregistrée dans la spec · commit e4c90a1 »,
- * une seule fois par commit. Une suppression a sa propre confirmation sur la page.
+ * Toast de fin d'écriture (maquette 16 l.106-108, l.221) : « F-249 enregistrée dans la spec », avec « · commit e4c90a1 »
+ * quand le lot est déjà commité (jamais la révision provisoire d'un lot appliqué), une seule fois par lot. Une
+ * suppression a sa propre confirmation sur la page.
  */
 export function useSavedToast(write: FeatureWrite): void {
   const { toast } = useToast();
   const done = useRef<string | null>(null);
-  const { saved } = write;
+  const { saved, batchId } = write;
   useEffect(() => {
-    if (!saved?.commitSha) return;
+    if (!saved) return;
     const title = savedTitleOf(saved.meta);
-    const key = `${saved.meta.target}:${saved.commitSha}`;
+    const key = `${saved.meta.target}:${batchId}`;
     if (!title || done.current === key) return;
     done.current = key;
+    const commit = saved.commitSha ? ` · commit ${saved.commitSha.slice(0, 7)}` : "";
     toast({
       tone: "success",
-      title: `${title} · commit ${saved.commitSha.slice(0, 7)}`,
+      title: `${title}${commit}`,
       action: { label: "OK", onClick: () => undefined },
     });
-  }, [saved, toast]);
+  }, [saved, batchId, toast]);
 }

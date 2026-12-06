@@ -197,24 +197,6 @@ const STATES: State[] = [
     visible: see((p) => dialogOf(p).getByText(/L'enregistrement prend plus de temps que prévu/)),
   },
   {
-    name: "saved-index-pending",
-    path: `${PATH}?new=1`,
-    write: "indexLate",
-    clock: true,
-    act: async (page) => {
-      await dialogOf(page).waitFor();
-      await fillCreate(page);
-      await save(page);
-      await expect(dialogOf(page).getByText("La liste se met à jour…")).toBeVisible();
-      await page.clock.fastForward(31_000);
-    },
-    visible: see((p) =>
-      dialogOf(p)
-        .getByText(/Pas encore à jour/)
-        .first(),
-    ),
-  },
-  {
     name: "error-spec-invalid",
     path: `${PATH}?new=1`,
     write: "invalid",

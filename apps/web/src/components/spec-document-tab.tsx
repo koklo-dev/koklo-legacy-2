@@ -240,7 +240,7 @@ function MarkValidated({
       variant="ghost"
       size="sm"
       className="underline max-md:h-11"
-      disabled={write.busy || write.behind}
+      disabled={write.busy}
       onClick={() =>
         write.submit({
           build: (idempotencyKey) =>

@@ -1,8 +1,8 @@
 import { formatCount } from "@koklo/ui";
 import type { FeaturesView } from "./features-view.ts";
 import { lotSavedText } from "./lot-saved-text.ts";
+import type { Placement } from "./reload-list.ts";
 import type { FeatureWrite, WriteMeta } from "./use-feature-submit.ts";
-import type { Placement } from "./use-index-wait.ts";
 
 export const plural = (count: number, word: string): string =>
   `${count} ${word}${count > 1 ? "s" : ""}`;
@@ -60,9 +60,6 @@ export const showsVersion = (view: FeaturesView): boolean => VERSIONED_VIEWS.inc
 /** Suivi du lot au-delà de 60 s : ce n'est pas une erreur, l'écriture continue sans la page. */
 export const SLOW_TEXT =
   "L'enregistrement prend plus de temps que prévu. Il continue sans vous : votre saisie est gardée.";
-/** Lot écrit mais index pas encore à jour au bout de 30 s. */
-export const LATE_TEXT =
-  "Votre modification est enregistrée. La liste se mettra à jour dans un instant.";
 
 function progressSuffix(meta: FeatureWrite["meta"]): string {
   if (!meta?.specId) return "";
@@ -83,12 +80,12 @@ function progressTexts(meta: FeatureWrite["meta"]) {
 /** Texte de la région d'état pour l'écriture en cours (formulaire ouvert : étapes ; fermé : suivi de la page). */
 export function writeRegionText(write: FeatureWrite, formOpen: boolean): string {
   const { phase, meta, batch, slow } = write;
-  if (!["sending", "tracking", "indexing"].includes(phase)) return "";
+  if (phase !== "sending" && phase !== "tracking") return "";
   const texts = progressTexts(meta);
   if (!formOpen) return slow ? "" : texts.closed;
   if (phase === "sending") return texts.sending;
   if (phase !== "tracking" || slow) return "";
-  if (batch?.status === "committing" || batch?.status === "applied") return texts.committing;
+  if (batch?.status === "committing") return texts.committing;
   return `En attente de son tour.${progressSuffix(meta)}`;
 }
 
@@ -101,10 +98,8 @@ export const PLACEMENT_TEXT: Partial<Record<Placement, string>> = {
 export const feminineId = (specId: string | undefined): boolean =>
   specId === undefined || /^(F-|T-|SEC-T)/.test(specId) || /^R-\d/.test(specId);
 
-/** « F-001 supprimée. » (sans titre) ou « F-004 « Titre » créée. » / « … enregistrée. » ; phrase propre si l'index a échoué. */
-export function confirmationText(meta: WriteMeta, indexFailed: boolean): string {
-  if (indexFailed)
-    return "Votre modification a été enregistrée, mais la spec n'a pas pu être relue.";
+/** « F-001 supprimée. » (sans titre) ou « F-004 « Titre » créée. » / « … enregistrée. ». */
+export function confirmationText(meta: WriteMeta): string {
   if (meta.count) return `${lotSavedText(meta.count, meta.lot)}.`;
   const e = feminineId(meta.specId) ? "e" : "";
   if (meta.kind === "delete") return `${meta.specId} supprimé${e}.`;
@@ -112,15 +107,14 @@ export function confirmationText(meta: WriteMeta, indexFailed: boolean): string 
 }
 
 /**
- * Ce que les avis d'écriture de la page (confirmation, suivi lent, liste en retard) disent à la région d'état
+ * Ce que les avis d'écriture de la page (confirmation, suivi lent) disent à la région d'état
  * quand la barre de compte la porte : ils sont affichés en blocs, mais seule cette région les annonce.
  */
 export function writeNoticeText(write: FeatureWrite): string {
   const { saved } = write;
   if (write.phase === "saved" && saved) {
     const placement = saved.placement ? PLACEMENT_TEXT[saved.placement] : undefined;
-    return [confirmationText(saved.meta, saved.indexFailed), placement].filter(Boolean).join(" ");
+    return [confirmationText(saved.meta), placement].filter(Boolean).join(" ");
   }
-  if (write.phase === "tracking" && write.slow) return SLOW_TEXT;
-  return write.phase === "late" ? LATE_TEXT : "";
+  return write.phase === "tracking" && write.slow ? SLOW_TEXT : "";
 }

@@ -75,11 +75,11 @@ export function useSavedSync(
 ) {
   const queryClient = useQueryClient();
   const done = useRef<string | null>(null);
-  const { saved } = write;
+  const { saved, batchId } = write;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `listKeys` est constant pour un écran donné
   useEffect(() => {
-    if (!saved?.commitSha || formOpen) return;
-    const key = `${saved.meta.target}:${saved.commitSha}`;
+    if (!saved || formOpen) return;
+    const key = `${saved.meta.target}:${batchId}`;
     if (done.current === key) return;
     done.current = key;
     const specId = saved.meta.kind === "delete" ? undefined : saved.meta.specId;
@@ -97,5 +97,5 @@ export function useSavedSync(
         : null;
       (row ?? titleRef.current)?.focus();
     });
-  }, [saved, formOpen, queryClient, titleRef]);
+  }, [saved, batchId, formOpen, queryClient, titleRef]);
 }
