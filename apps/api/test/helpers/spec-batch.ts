@@ -237,6 +237,32 @@ export function installSpecBench(
 const IN_FLIGHT = ["queued", "applied", "committing"];
 
 /**
+ * Réponse d'une procédure qui dépose un lot (TK-143) : attend que le lot soit commité et rend la réponse avec le lot final
+ * (statut, SHA, résultats). Une réponse en erreur ou déjà finale est rendue telle quelle.
+ */
+export async function untilCommitted<T extends { status: number; body: unknown }>(
+  app: INestApplication,
+  actor: { cookie: string } | undefined,
+  projectId: string,
+  res: T,
+): Promise<T> {
+  const sent = res.body as { id?: string; status?: string };
+  if (res.status !== 200 || !sent.id || !IN_FLIGHT.includes(sent.status ?? "")) return res;
+  const api = batchApi(app, actor);
+  const final = await vi.waitFor(
+    async () => {
+      const current = await api.get(projectId, sent.id ?? "");
+      if (IN_FLIGHT.includes((current.body as { status: string }).status)) {
+        throw new Error("lot non commité");
+      }
+      return current;
+    },
+    { timeout: 60_000, interval: 100 },
+  );
+  return { ...res, body: { ...(res.body as object), ...(final.body as object) } };
+}
+
+/**
  * `submit` rend le lot dès qu'il est `applied` (TK-143, B888) : le commit suit. `submitCommitted` attend le lot final puis, s'il
  * est en échec ou en conflit, rejoue la même requête (clé d'idempotence) pour obtenir l'erreur HTTP typée qu'un `submit`
  * synchrone rendait avant TK-143.

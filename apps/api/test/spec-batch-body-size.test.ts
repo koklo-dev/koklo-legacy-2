@@ -26,7 +26,7 @@ describe("taille du corps de POST /projects/{projectId}/spec/batches", () => {
     const body = batch(operations, { branch: BRANCH });
     expect(JSON.stringify(body).length).toBeGreaterThan(100 * 1024);
 
-    const res = await batchApi(b.app, s.world.actors.dev).submit(s.projectId, body);
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(s.projectId, body);
 
     expect(res.status, JSON.stringify(res.body).slice(0, 300)).toBe(200);
     expect(res.body.status).toBe("committed");
@@ -39,7 +39,7 @@ describe("taille du corps de POST /projects/{projectId}/spec/batches", () => {
       createOp("Trop gros", { description: "x".repeat(SPEC_BATCH_MAX_BODY_BYTES) }),
     ]);
 
-    const res = await batchApi(b.app, s.world.actors.dev).submit(s.projectId, body);
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(s.projectId, body);
 
     expect(res.status).toBe(413);
   });
