@@ -43,3 +43,6 @@ overrides:
   # CVE-2026-137199 (injection de commande sous Windows, cross-spawn < 7.1.0) : transitif via foreground-child (Prisma,
   # testcontainers) ; a retirer quand le verrou resout seul une version corrigee.
   cross-spawn: 7.1.2
+  # CVE-2026-140008 (temps de compilation quadratique, minimatch 11 < 11.0.7) : transitif via glob 14 ; a retirer quand
+  # le verrou resout seul une version corrigee.
+  minimatch@11: 11.0.10
