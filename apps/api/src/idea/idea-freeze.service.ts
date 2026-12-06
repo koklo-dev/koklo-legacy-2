@@ -3,6 +3,7 @@ import { framingReadiness, SCOPING_BRANCH } from "@koklo/domain";
 import { Inject, Injectable } from "@nestjs/common";
 import { ORPCError } from "@orpc/server";
 import { CLOCK, type Clock } from "../clock.ts";
+import { SettledWait } from "../spec-batch/settled-wait.ts";
 import { SpecBatchService } from "../spec-batch/spec-batch.service.ts";
 import type { ProjectScope } from "../tracker/scope.ts";
 import { IDEA_REPOSITORY, type IdeaRepository, type IdeaSnapshot } from "./idea.repository.ts";
@@ -49,6 +50,7 @@ export class IdeaFreezeService {
     @Inject(IdeaSynthesisService) private readonly synthesis: IdeaSynthesisService,
     @Inject(SpecBatchService) private readonly batches: SpecBatchService,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(SettledWait) private readonly settled: SettledWait,
   ) {}
 
   async freeze(
@@ -61,6 +63,8 @@ export class IdeaFreezeService {
     if (replay !== null) return outputOf(replay);
     const snapshot = await this.ideas.snapshot(scope);
     if (!framingReadiness(snapshot.pages).ready) throw thresholdRefused();
+    // B892 : la version désigne un commit ; les lots appliqués doivent l'être avant, sinon refus sans rien écrire.
+    await this.settled.ensure(scope);
     // Dépôt de spec et fournisseur d'abord : aucun appel du modèle pour un lot qui ne pourra pas être enregistré.
     await this.batches.ensureWritable(scope);
     const version = await this.versions.allocate(scope, {

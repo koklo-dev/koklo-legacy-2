@@ -88,7 +88,7 @@ export function writeRegionText(write: FeatureWrite, formOpen: boolean): string 
   if (!formOpen) return slow ? "" : texts.closed;
   if (phase === "sending") return texts.sending;
   if (phase !== "tracking" || slow) return "";
-  if (batch?.status === "committing") return texts.committing;
+  if (batch?.status === "committing" || batch?.status === "applied") return texts.committing;
   return `En attente de son tour.${progressSuffix(meta)}`;
 }
 

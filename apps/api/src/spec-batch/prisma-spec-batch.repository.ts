@@ -203,6 +203,14 @@ export class PrismaSpecBatchRepository implements SpecBatchRepository {
     });
   }
 
+  countOpen(scope: ProjectScope): Promise<number> {
+    return withOrganization(scope.organizationId, () =>
+      this.database.client.specWriteBatch.count({
+        where: { projectId: scope.projectId, status: { in: ["queued", "applied", "committing"] } },
+      }),
+    );
+  }
+
   poll(scope: ProjectScope, batchId: string): Promise<BatchRecord | null> {
     return withOrganization(scope.organizationId, async () => {
       const row = await this.database.client.specWriteBatch.findFirst({
@@ -241,6 +249,22 @@ export class PrismaSpecBatchRepository implements SpecBatchRepository {
           active: installation?.status === "active",
         },
       };
+    });
+  }
+
+  workingPaths(scope: ProjectScope, branch: string): Promise<string[] | null> {
+    return this.transactions.run(scope, async (tx) => {
+      const head = await tx.specHead.findFirst({
+        where: { branch, repo: { projectId: scope.projectId, ...carrierFilter } },
+        select: { snapshot: { select: { files: true } } },
+      });
+      const files = head?.snapshot.files;
+      return files !== null &&
+        files !== undefined &&
+        typeof files === "object" &&
+        !Array.isArray(files)
+        ? Object.keys(files)
+        : null;
     });
   }
 

@@ -110,14 +110,21 @@ export class SpecBatchService {
       : { ...output, skipped: skippedOf(checked.skipped) };
   }
 
-  /** Index par chemins de la branche du lot, lu hors transaction ; branche absente : rien n'est écarté. */
+  /** Index par chemins de la tête de travail de la branche du lot (base, lots appliqués compris), à défaut l'arbre git, lu hors transaction ; branche absente : rien n'est écarté. */
   private async precheck(
     scope: ProjectScope,
     prepared: PreparedBatch,
     proposals: readonly string[],
   ): Promise<Precheck> {
-    const target = await this.repository.gitTarget(scope);
-    const paths = await specHeadPaths(this.provider, this.access, target, prepared.branch);
+    const working = await this.repository.workingPaths(scope, prepared.branch);
+    const paths =
+      working ??
+      (await specHeadPaths(
+        this.provider,
+        this.access,
+        await this.repository.gitTarget(scope),
+        prepared.branch,
+      ));
     if (paths === null) {
       const keptProposalIds = [...new Set(proposals)];
       return {

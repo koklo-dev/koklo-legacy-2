@@ -153,7 +153,7 @@ describe("TK-51c migration reviews_baselines : dossier et contenu", () => {
 
   it("expectedTables contient les deux tables (56 au total avec TK-91)", () => {
     for (const table of REVIEW_TABLES) expect(expectedTables).toContain(table);
-    expect(expectedTables).toHaveLength(64);
+    expect(expectedTables).toHaveLength(65);
   });
 });
 

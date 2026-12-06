@@ -40,7 +40,7 @@ describe("specBatch.submit avec proposalIds (cas 5)", () => {
     expect((await proposals.decide(s.projectId, id, "accept")).status).toBe(200);
     expect(await batchRows(b.database, s.projectId)).toHaveLength(0);
 
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch([createOp("Annuler une réservation")], { branch: BRANCH, proposalIds: [id] }),
     );
@@ -74,7 +74,7 @@ describe("specBatch.submit avec proposalIds (cas 5)", () => {
       [foreign.id],
       [accepted.id, pending.id],
     ]) {
-      const res = await api.submit(
+      const res = await api.submitCommitted(
         s.projectId,
         batch([createOp("Rien")], { branch: BRANCH, proposalIds }),
       );
@@ -93,9 +93,9 @@ describe("specBatch.submit avec proposalIds (cas 5)", () => {
     const api = batchApi(b.app, s.world.actors.dev);
     const body = batch([createOp("Une seule fois")], { branch: BRANCH, proposalIds: [id] });
 
-    const first = await api.submit(s.projectId, body);
-    const replay = await api.submit(s.projectId, body);
-    const second = await api.submit(
+    const first = await api.submitCommitted(s.projectId, body);
+    const replay = await api.submitCommitted(s.projectId, body);
+    const second = await api.submitCommitted(
       s.projectId,
       batch([createOp("Encore")], { branch: BRANCH, proposalIds: [id] }),
     );
@@ -110,12 +110,12 @@ describe("specBatch.submit avec proposalIds (cas 5)", () => {
     const b = bench();
     const s = await specScene(b);
     const api = batchApi(b.app, s.world.actors.dev);
-    const plain = await api.submit(
+    const plain = await api.submitCommitted(
       s.projectId,
       batch([createOp("Sans proposition")], { branch: BRANCH }),
     );
     expect(plain.status, JSON.stringify(plain.body)).toBe(200);
-    const tooMany = await api.submit(
+    const tooMany = await api.submitCommitted(
       s.projectId,
       batch([createOp("Trop")], {
         branch: BRANCH,
@@ -129,7 +129,7 @@ describe("specBatch.submit avec proposalIds (cas 5)", () => {
     const b = bench();
     const s = await specScene(b);
     for (const role of ["client", "business"] as const) {
-      const res = await batchApi(b.app, s.world.actors[role]).submit(
+      const res = await batchApi(b.app, s.world.actors[role]).submitCommitted(
         s.projectId,
         batch([createOp("Non")], { branch: BRANCH, proposalIds: [randomUUID()] }),
       );
@@ -154,13 +154,13 @@ describe("specBatch.submit : 200 opérations (cas 11)", () => {
       createOp(`Fonction ${n + 1}`, { description: FEATURE_CONTENT.description }),
     );
 
-    const res = await api.submit(s.projectId, batch(operations, { branch: BRANCH }));
+    const res = await api.submitCommitted(s.projectId, batch(operations, { branch: BRANCH }));
 
     expect(res.status, JSON.stringify(res.body).slice(0, 300)).toBe(200);
     expect(res.body.status).toBe("committed");
     expect(res.body.results).toHaveLength(200);
     expect(res.body.commitSha).toMatch(/^[0-9a-f]{40}$/);
-    const refused = await api.submit(
+    const refused = await api.submitCommitted(
       s.projectId,
       batch([...operations, createOp("De trop")], { branch: BRANCH }),
     );
@@ -221,7 +221,7 @@ describe("specBatch.submit avec des propositions de données (cas 12)", () => {
     const b = bench();
     const s = await specScene(b);
     const proposalIds = await accepted(b, s);
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch(
         [
@@ -253,7 +253,7 @@ describe("specBatch.submit avec des propositions de données (cas 12)", () => {
     const b = bench();
     const s = await specScene(b);
     const proposalIds = await accepted(b, s);
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch([relateTo("T-salle")], { branch: BRANCH, proposalIds }),
     );

@@ -7,11 +7,18 @@ import {
 } from "@koklo/domain";
 import { cachedGitReads, type GitReadCache } from "@koklo/github";
 import type { Logger } from "@koklo/observability";
-import { isFlowPath, parseSpecFiles, type SpecFile } from "@koklo/schema";
+import {
+  DOC_SECTION_DELIVERABLES,
+  docSectionSlugOf,
+  isFlowPath,
+  parseSpecFiles,
+  type SpecFile,
+} from "@koklo/schema";
 import { readSpecFiles, recognizedSpecPaths } from "../spec-read/read-spec.ts";
 import { MAX_SPEC_FILES } from "./index-rows.ts";
 import type { IndexWriter, SnapshotWrite } from "./index-writer.ts";
 import type { TargetStore } from "./target-store.ts";
+import { blobsOf, type SpecTree, treeOf } from "./tree-blobs.ts";
 import {
   type DeliveryOutcome,
   failedWith,
@@ -68,15 +75,38 @@ async function listHead(provider: GitProvider, auth: GitAuth, repo: RepoRef, bra
   }
 }
 
-/** Analyse les fichiers lus : les fichiers invalides sont comptés, jamais bloquants. */
-function parsedSnapshot(deps: PushDeps, files: readonly SpecFile[]): SnapshotWrite {
-  const { spec, issues } = parseSpecFiles(files);
+/** Section d'un document (architecture, cahier technique) : lue pour ses blobs, jamais analysée par le schéma. */
+export const isDocSection = (path: string): boolean =>
+  DOC_SECTION_DELIVERABLES.some((deliverable) => docSectionSlugOf(path, deliverable) !== undefined);
+
+/**
+ * Analyse les fichiers lus : les fichiers invalides sont comptés, jamais bloquants. L'arbre listé et les blobs lus sont
+ * rangés avec l'instantané (B894).
+ */
+function parsedSnapshot(deps: PushDeps, files: readonly SpecFile[], tree: SpecTree): SnapshotWrite {
+  const parsed = files.filter((file) => !isDocSection(file.path));
+  const { spec, issues } = parseSpecFiles(parsed);
   deps.logger.info(
     { files: files.length, issues: issues.length },
     "webhook-delivery: spec analysée",
   );
-  return { status: "ready", spec, flows: files.filter((file) => isFlowPath(file.path)) };
+  return {
+    status: "ready",
+    spec,
+    flows: parsed.filter((file) => isFlowPath(file.path)),
+    tree,
+    blobs: blobsOf(tree, files),
+  };
 }
+
+/** Lit les fichiers reconnus (flux et sections de document compris) de la tête listée. */
+const readHead = (
+  provider: GitProvider,
+  auth: GitAuth,
+  repo: RepoRef,
+  listing: Parameters<typeof readSpecFiles>[0]["listing"],
+  specPath: string | null,
+) => readSpecFiles({ provider, auth, repo, listing, specPath, flows: true, docs: true });
 
 /**
  * Indexe la tête d'une branche (lue à l'exécution) ; partagée par le webhook `push` et la passe P4
@@ -108,8 +138,14 @@ export async function indexBranch(
     await deps.targets.deleteHead(target, branch);
     return processed();
   }
+  const tree = treeOf(listing.files, repo.specPath);
   const known = await deps.targets.snapshotOf(repo.id, listing.ref);
   if (known?.status === "ready" && known.entitiesIndexed) {
+    if (!known.treeIndexed) {
+      // Instantané indexé avant l'arbre (TK-143) : complété une fois, les entités ne sont pas réécrites.
+      const read = await readHead(provider, auth, ref, listing, repo.specPath);
+      await deps.writer.completeTree(target, known.id, tree, blobsOf(tree, read));
+    }
     await deps.targets.moveHead(target, branch, known.id);
     return processed();
   }
@@ -120,15 +156,13 @@ export async function indexBranch(
     });
     return failedWith("spec_too_large");
   }
-  const files = await readSpecFiles({
-    provider,
-    auth,
-    repo: ref,
-    listing,
-    specPath: repo.specPath,
-    flows: true,
-  });
-  const result = await deps.writer.write(target, branch, listing.ref, parsedSnapshot(deps, files));
+  const files = await readHead(provider, auth, ref, listing, repo.specPath);
+  const result = await deps.writer.write(
+    target,
+    branch,
+    listing.ref,
+    parsedSnapshot(deps, files, tree),
+  );
   if (result.counterSkipped > 0) {
     deps.logger.warn(
       { ignoredIds: result.counterSkipped },

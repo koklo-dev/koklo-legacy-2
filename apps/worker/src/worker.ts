@@ -24,6 +24,7 @@ import {
   SEND_MAGIC_LINK_RETRY_LIMIT,
 } from "./jobs/send-magic-link.ts";
 import type { NotificationEmailSettings } from "./jobs/send-notification-email.ts";
+import type { SpecCommitSettings } from "./jobs/spec-commit.ts";
 import type { SpecWriteSettings } from "./jobs/spec-write.ts";
 import type { WebhookDeliverySettings } from "./jobs/webhook-delivery.ts";
 import { createMailSender } from "./mail/create-mail-sender.ts";
@@ -33,7 +34,12 @@ import { instrumentJob, setupObservability } from "./observability.ts";
 import { registerProjectCreation } from "./project-creation/register.ts";
 import { ProjectCreationStore } from "./project-creation/store.ts";
 import { registerReconcile } from "./reconcile/register.ts";
-import { providerOf, registerSpecWrite } from "./spec-write/register.ts";
+import {
+  providerOf,
+  registerSpecApply,
+  registerSpecCommit,
+  registerSpecWrite,
+} from "./spec-write/register.ts";
 import { SpecWriteStore } from "./spec-write/store.ts";
 import { registerWebhookDelivery, registerWebhookPurge } from "./webhook/register.ts";
 
@@ -52,6 +58,8 @@ export interface StartWorkerOptions {
   gitProvider?: GitProvider;
   /** Essais et concurrence de la file `spec-write` (tests : `{ retryLimit: 1, retryDelaySeconds: 1 }`). */
   specWrite?: Partial<SpecWriteSettings>;
+  /** Essais, concurrence et délai de regroupement (`delaySeconds`) de la file `spec-commit` (tests : `{ delaySeconds: 0 }`). */
+  specCommit?: Partial<SpecCommitSettings>;
   /** Essais et concurrence de la file `project-creation` (tests : `{ retryLimit: 1, retryDelaySeconds: 1 }`). */
   projectCreation?: Partial<ProjectCreationSettings>;
   /** Essais et concurrence de la file `webhook-delivery` (tests : `{ retryLimit: 1, retryDelaySeconds: 1 }`). */
@@ -86,6 +94,33 @@ async function registerMailQueue(boss: PgBoss, logger: Logger, queue: MailQueue)
   await boss.work(queue.name, instrumentJob(logger, queue.name, queue.handler));
 }
 
+/** Files d'écriture de la spec : ancienne `spec-write`, `spec-apply` (lot appliqué en base) et `spec-commit` (commit groupé). */
+async function registerSpecJobs(
+  boss: PgBoss,
+  logger: Logger,
+  base: { database: PrismaClient; provider: GitProvider | null; readCache: GitReadCache },
+  options: StartWorkerOptions,
+): Promise<void> {
+  const { database, provider, readCache } = base;
+  await registerSpecWrite(
+    boss,
+    logger,
+    { store: new SpecWriteStore(database), provider, readCache },
+    options.specWrite,
+  );
+  const specDeps = { store: new SpecWriteStore(database), raw: database, provider, readCache };
+  await registerSpecApply(
+    boss,
+    logger,
+    specDeps,
+    options.specWrite,
+    options.specCommit?.delaySeconds,
+  );
+  // Sans fournisseur (ni App ni faux injecté), rien n'est commité : les lots restent `applied`, repris à la configuration.
+  if (provider !== null)
+    await registerSpecCommit(boss, logger, { ...specDeps, provider }, options.specCommit);
+}
+
 /** Files qui lisent la base : lots de spec, livraisons de webhook, purge et réconciliation. */
 async function registerDatabaseJobs(
   boss: PgBoss,
@@ -98,12 +133,7 @@ async function registerDatabaseJobs(
   const provider = providerOf(config, options.gitProvider);
   const readCache = new GitReadCache();
   const retentionDays = config.webhookRetentionDays ?? WEBHOOK_RETENTION_DAYS_DEFAULT;
-  await registerSpecWrite(
-    boss,
-    logger,
-    { store: new SpecWriteStore(database), provider, readCache },
-    options.specWrite,
-  );
+  await registerSpecJobs(boss, logger, { database, provider, readCache }, options);
   await registerProjectCreation(
     boss,
     logger,

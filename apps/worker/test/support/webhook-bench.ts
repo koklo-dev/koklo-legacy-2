@@ -96,7 +96,11 @@ export class WebhookBench {
     return this.inner.query<Row>(sql, params);
   }
 
-  async start(config: Record<string, unknown> = {}, settings: Record<string, number> = {}) {
+  async start(
+    config: Record<string, unknown> = {},
+    settings: Record<string, number> = {},
+    extra: Partial<StartWorkerOptions> & { specCommit?: Record<string, number> } = {},
+  ) {
     this.lines.length = 0;
     this.spy.reset();
     return this.inner.start(
@@ -104,6 +108,7 @@ export class WebhookBench {
         gitProvider: this.provider,
         logStream: this.logStream,
         webhookDelivery: { retryLimit: 1, retryDelaySeconds: 1, ...settings },
+        ...extra,
       } as Partial<StartWorkerOptions>,
       config,
     );

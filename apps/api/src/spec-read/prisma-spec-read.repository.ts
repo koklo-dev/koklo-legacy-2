@@ -1,6 +1,7 @@
 import type { SpecHeadOutput, SpecItem } from "@koklo/contract";
 import { SPEC_REFS_MAX } from "@koklo/contract";
 import { Inject, Injectable } from "@nestjs/common";
+import { indexedTreeOf } from "../spec-data/committed-file.ts";
 import { readTechnicalCounts } from "../spec-technical/technical-counts.query.ts";
 import { FullTextSearch } from "../tracker/full-text-search.ts";
 import { loadWindow } from "../tracker/long-list.ts";
@@ -65,10 +66,19 @@ export class PrismaSpecReadRepository implements SpecReadRepository {
           tx.specEntity.findFirst({ where: { ...where, kind: "roles" }, select: { data: true } }),
         ]);
       const technical = await readTechnicalCounts(tx, found.snapshot.id);
+      const committed = await tx.specHead.findFirst({
+        where: { repoId: found.repo.id, branch: found.branch },
+        select: { committedSnapshot: { select: { commitSha: true } } },
+      });
       const roleList = (rolesFile?.data as { roles?: unknown } | null)?.roles;
       return {
         branch: found.branch,
         commitSha: found.snapshot.commitSha,
+        pending: found.snapshot.pending,
+        // Dernier commit de la branche (ce que lit le client) ; une révision hors tête, déjà commitée, est son propre commit.
+        committedSha:
+          committed?.committedSnapshot?.commitSha ??
+          (found.snapshot.pending ? null : found.snapshot.commitSha),
         status: found.snapshot.status,
         errorCode: found.snapshot.errorCode,
         indexedAt: found.snapshot.indexedAt.toISOString(),
@@ -201,6 +211,7 @@ export class PrismaSpecReadRepository implements SpecReadRepository {
           externalId: installation.externalId,
           active: installation.status === "active",
         },
+        index: indexedTreeOf(repo, snapshot),
       };
     });
   }

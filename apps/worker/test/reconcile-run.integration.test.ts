@@ -7,7 +7,7 @@ import {
   RECONCILE_QUEUE,
   resetBench,
   runReconcile,
-  SPEC_WRITE_QUEUE,
+  SPEC_APPLY_QUEUE,
   summaryIn,
 } from "./support/reconcile-bench.ts";
 import { WebhookBench } from "./support/webhook-bench.ts";
@@ -67,7 +67,7 @@ describe("reconcile-no-overlap", () => {
 
     expect(summary).toMatchObject({ skipped: "already_running" });
     expect(await jobsOf(bench, "webhook-delivery", "deliveryId", orphan.id)).toEqual([]);
-    expect(await jobsOf(bench, SPEC_WRITE_QUEUE, "batchId", stuck.id)).toEqual([]);
+    expect(await jobsOf(bench, SPEC_APPLY_QUEUE, "batchId", stuck.id)).toEqual([]);
   });
 
   it("verrou libéré : le tick suivant répare, puis libère à son tour le verrou", async () => {
@@ -105,7 +105,7 @@ describe("passes isolées", () => {
 
     expect(summary?.failedPasses).toEqual(["deliveries"]);
     expect(summary?.batches?.requeued).toBe(1);
-    expect(await jobsOf(bench, SPEC_WRITE_QUEUE, "batchId", stuck.id)).toHaveLength(1);
+    expect(await jobsOf(bench, SPEC_APPLY_QUEUE, "batchId", stuck.id)).toHaveLength(1);
   });
 
   it("P2 en panne : le job termine normalement, P1 répare quand même et la panne est nommée", async () => {

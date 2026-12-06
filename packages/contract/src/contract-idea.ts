@@ -1,4 +1,5 @@
 import {
+  conflictOf,
   forbiddenOf,
   ideaConflictError,
   internalError,
@@ -93,7 +94,8 @@ const proposal = {
 /**
  * Passage au cadrage (TK-91, 2.6.0) : refus motivé `framing_threshold` si une page requise n'est pas stable (le rôle
  * reste un 403 sans raison) ; un autre passage en cours, ou une clé réutilisée avec un autre contenu, est un
- * SPEC_BATCH_CONFLICT.
+ * SPEC_BATCH_CONFLICT. Des lots appliqués pas encore commités au bout de 60 s : 409 CONFLICT `write_in_progress` (3.21.0, B892),
+ * rien n'est écrit, aucun numéro consommé.
  */
 const freezeErrors = {
   ...internalError,
@@ -102,6 +104,7 @@ const freezeErrors = {
   ...notFoundError,
   ...providerErrors,
   ...specBatchConflictError,
+  ...conflictOf("write_in_progress"),
 } as const;
 
 /**

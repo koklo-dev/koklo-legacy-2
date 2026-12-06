@@ -9,6 +9,21 @@ import type { CommitAuthor } from "./git-repo.ts";
 /** File pg-boss du worker ; l'API y dépose `{ batchId }` seul. */
 export const SPEC_WRITE_QUEUE = "spec-write";
 
+/**
+ * File pg-boss de l'application d'un lot à la tête de travail en base (TK-143) : `{ batchId }` seul, même clé de sérialisation
+ * que `spec-write`. `spec-write` reste servie pour rejouer les lots déjà en file avant la migration.
+ */
+export const SPEC_APPLY_QUEUE = "spec-apply";
+
+/**
+ * File pg-boss du commit groupé (TK-143) : `{ batchId }` d'un lot appliqué, enfilé par `spec-apply` avec un délai de
+ * regroupement ; le job commite TOUS les lots appliqués de la branche en un seul commit.
+ */
+export const SPEC_COMMIT_QUEUE = "spec-commit";
+
+/** Délai de regroupement avant le commit d'une rafale de lots appliqués (secondes). */
+export const SPEC_COMMIT_DELAY_SECONDS = 2;
+
 /** Clé de sérialisation : un seul lot à la fois par branche d'un dépôt (`key_strict_fifo`). */
 export const specWriteSingletonKey = (repoId: string, branch: string): string =>
   `${repoId}:${branch}`;

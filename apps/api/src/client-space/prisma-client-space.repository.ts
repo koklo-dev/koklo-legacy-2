@@ -71,7 +71,7 @@ export class PrismaClientSpaceRepository implements ClientSpaceRepository {
 
   /** Instantané de la tête courante, `null` si rien n'est indexé ou si l'indexation a échoué. */
   private async readySnapshot(tx: Tx, scope: ProjectScope): Promise<Snapshot | null> {
-    const found = await this.resolver.resolve(tx, scope, {});
+    const found = await this.resolver.resolve(tx, scope, {}, "committed");
     return found && found.snapshot.status !== "failed" ? found.snapshot : null;
   }
 

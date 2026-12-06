@@ -296,7 +296,7 @@ function get(id: string, h: Handlers): void {
   batch.reads += 1;
   journal.push({ kind: "get", batchId: id, read: batch.reads });
   if (h.mode === "queued" && batch.status === "queued" && batch.reads === 1)
-    batch.status = "committing";
+    batch.status = "applied";
   else if (h.mode === "queued" && batch.reads >= 2 && batch.status !== "committed") commit(batch);
   h.send(reply(200, batchView(batch, h.mode)));
 }

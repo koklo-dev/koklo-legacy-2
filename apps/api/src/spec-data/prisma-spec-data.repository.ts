@@ -6,6 +6,7 @@ import { FullTextSearch } from "../tracker/full-text-search.ts";
 import { loadWindow } from "../tracker/long-list.ts";
 import { ProjectTransactions, type Tx } from "../tracker/project-transactions.ts";
 import type { ProjectScope } from "../tracker/scope.ts";
+import { indexedTreeOf } from "./committed-file.ts";
 import type {
   EntityRowData,
   GitSource,
@@ -100,6 +101,7 @@ export class PrismaSpecDataRepository implements SpecDataRepository {
         externalId: installation?.externalId ?? "",
         active: installation?.status === "active",
       },
+      index: indexedTreeOf(found.repo, snapshot),
     };
   }
 

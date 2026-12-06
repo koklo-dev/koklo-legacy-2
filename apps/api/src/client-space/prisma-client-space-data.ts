@@ -24,7 +24,7 @@ export class PrismaClientSpaceData implements ClientSpaceDataRepository {
   ) {}
 
   private async snapshotId(tx: Tx, scope: ProjectScope): Promise<string | null> {
-    const found = await this.resolver.resolve(tx, scope, {});
+    const found = await this.resolver.resolve(tx, scope, {}, "committed");
     const snapshot = found?.snapshot;
     return snapshot && snapshot.status !== "failed" && snapshot.entitiesIndexedAt !== null
       ? snapshot.id

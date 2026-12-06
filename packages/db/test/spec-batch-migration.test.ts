@@ -173,7 +173,7 @@ describe("TK-44a migration spec_batch_outcome : dossier et contenu", () => {
   it("ne crée aucune table (les 32 tables de TK-41 + 2 de TK-48a1 + 1 de TK-51a + 1 de TK-51b + 2 de TK-51c + 1 de TK-51d + 1 de TK-55a + 3 de TK-95 + 1 de TK-88 + 2 de TK-97 = 50 attendues au total)", () => {
     expect(code(sqlOf(outcomeMigration(), "migration.sql"))).not.toMatch(/CREATE\s+TABLE/i);
     expect(expectedTables).toContain("spec_write_batches");
-    expect(expectedTables).toHaveLength(64);
+    expect(expectedTables).toHaveLength(65);
   });
 });
 

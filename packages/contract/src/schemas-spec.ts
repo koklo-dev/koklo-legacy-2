@@ -102,8 +102,14 @@ export const featureValidationSchema = z.enum(["validated", "to_validate", "to_r
 export const FEATURE_ZONE_MAX_LENGTH = 80;
 export const featureZoneSchema = z.string().min(1).max(FEATURE_ZONE_MAX_LENGTH);
 export const specIndexStatusSchema = z.enum(["building", "ready", "failed"]);
+/**
+ * Statut d'un lot. `applied` (3.21.0, TK-143, B888) : le lot est appliqué à la tête de travail (visible de l'équipe) mais pas
+ * encore commité chez le fournisseur ; il n'est PAS terminal : le commit, groupé avec les lots voisins, le suit en quelques
+ * secondes (`committed`, `failed` ou `conflict`).
+ */
 export const specBatchStatusSchema = z.enum([
   "queued",
+  "applied",
   "committing",
   "committed",
   "failed",
@@ -177,7 +183,15 @@ export const specHeadInputSchema = z
 export const specHeadSchema = z
   .object({
     branch: z.string(),
+    /**
+     * Révision de la tête de travail : le SHA du dernier commit, ou, tant que des lots appliqués ne sont pas commités
+     * (`pending`), l'empreinte du dernier d'entre eux (40 hexadécimaux qui ne désignent aucun commit chez le fournisseur).
+     */
     commitSha: commitShaSchema,
+    /** Des lots appliqués attendent leur commit (3.21.0, TK-143) : la tête de travail devance la tête commitée. */
+    pending: z.boolean(),
+    /** SHA du dernier commit de la branche, celui que lit le client (3.21.0) ; `null` : branche jamais commitée par Koklo ni indexée. */
+    committedSha: commitShaSchema.nullable(),
     status: specIndexStatusSchema,
     errorCode: z.string().nullable(),
     indexedAt: instantSchema,

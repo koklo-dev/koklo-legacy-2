@@ -26,6 +26,13 @@ export const DELIVERABLE_OVERRIDE_TABLES = ["deliverable_overrides"] as const;
 
 /** TK-117 : contact en cas d'incident d'un projet (migration `*_project_incident_contacts`). */
 export const INCIDENT_CONTACT_TABLES = ["project_incident_contacts"] as const;
+/** TK-143 : contenu des fichiers indexés (migration `*_spec_deferred_write`). */
+export const SPEC_DEFERRED_WRITE_TABLES = ["spec_blobs"] as const;
+/** TK-143 : index ajoutés aux tables existantes par `*_spec_deferred_write`. */
+export const SPEC_DEFERRED_WRITE_INDEXES = [
+  "spec_snapshots_parent_snapshot_id_idx",
+  "spec_heads_committed_snapshot_id_idx",
+] as const;
 export const INCIDENT_CONTACT_MODELS = ["ProjectIncidentContact"] as const;
 
 /** TK-100 lot B : index d'entités générique et hachage du contenu validé (migration `*_spec_entities_review_versions`). */

@@ -62,7 +62,7 @@ describe("TK-99a migration agent_proposals : dossier et contenu", () => {
 
   it("expectedTables contient les trois tables (64 au total)", () => {
     for (const table of TABLES) expect(expectedTables).toContain(table);
-    expect(expectedTables).toHaveLength(64);
+    expect(expectedTables).toHaveLength(65);
   });
 
   it("les trois modèles sont des modèles d'organisation ; AgentProposal n'est plus en attente de seed", async () => {

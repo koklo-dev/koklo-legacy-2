@@ -88,14 +88,52 @@ export function buildCommitMessage(input: {
   return `${subject}\n\n${trailers.join("\n")}\n`;
 }
 
+/** Un lot d'une rafale commitée en une fois : ses opérations, son message libre et les personnes à créditer. */
+export interface GroupedBatch {
+  readonly batchId: string;
+  readonly message: string | null;
+  readonly operations: readonly BatchOperation[];
+  readonly author: BatchAuthor | null;
+  readonly coAuthors?: readonly BatchAuthor[];
+}
+
+/**
+ * Message du commit d'une rafale (TK-143) : un lot seul garde son message (`buildCommitMessage`) ; plusieurs lots donnent
+ * l'objet `spec: N lots`, un trailer `Koklo-Ops` par lot (dans l'ordre d'application) puis les `Co-authored-by` dédoublonnés
+ * de tous les auteurs et contributeurs.
+ */
+export function buildGroupedMessage(batches: readonly GroupedBatch[]): string {
+  const [only] = batches;
+  if (only !== undefined && batches.length === 1) {
+    return buildCommitMessage({
+      batchId: only.batchId,
+      message: only.message,
+      operations: only.operations,
+      author: only.author,
+      ...(only.coAuthors === undefined ? {} : { coAuthors: only.coAuthors }),
+    });
+  }
+  const trailers = [
+    ...batches.map((batch) => `Koklo-Ops: ${batch.batchId}`),
+    ...coAuthorLines(batches.flatMap((batch) => [batch.author, ...(batch.coAuthors ?? [])])),
+  ];
+  return `spec: ${batches.length} lots\n\n${trailers.join("\n")}\n`;
+}
+
 /**
  * Le trailer `Koklo-Ops: <batchId>` n'est reconnu que dans le dernier paragraphe d'un message qui
  * en compte au moins deux : l'objet d'un commit ne peut pas en forger un.
  */
 export function hasOpsTrailer(message: string, batchId: string): boolean {
+  return opsTrailersOf(message).includes(batchId);
+}
+
+/** Identifiants des lots cités par les trailers `Koklo-Ops` du dernier paragraphe (mêmes règles que `hasOpsTrailer`). */
+export function opsTrailersOf(message: string): string[] {
   const paragraphs = message.trimEnd().split(/\n[ \t]*\n/);
-  if (paragraphs.length < 2) return false;
-  return (paragraphs.at(-1) ?? "")
-    .split("\n")
-    .some((line) => line.trimEnd() === `Koklo-Ops: ${batchId}`);
+  if (paragraphs.length < 2) return [];
+  return (paragraphs.at(-1) ?? "").split("\n").flatMap((line) => {
+    const match = /^Koklo-Ops: (\S+)$/.exec(line.trimEnd());
+    return match?.[1] === undefined ? [] : [match[1]];
+  });
 }

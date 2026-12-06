@@ -307,17 +307,14 @@ describe("idea.freeze : idempotence, double clic et erreurs", () => {
     expect(await versionRows(b().database, project.projectId)).toHaveLength(1);
   });
 
-  it("une autre clé pendant que le premier lot est en cours : 409 SPEC_BATCH_CONFLICT, aucune seconde version", async () => {
+  it("une autre clé pendant que le premier lot est en cours : 409 write_in_progress (B892), aucune seconde version", async () => {
     const project = await framingProject(b(), w());
     b().use(scripted());
     const first = await freeze(w().scene.staff.owner, project.projectId);
     const second = await freeze(w().scene.staff.owner, project.projectId);
     expect(second.status).toBe(409);
-    expect(second.body.code).toBe("SPEC_BATCH_CONFLICT");
-    expect(second.body.data).toMatchObject({
-      reason: "write_conflict",
-      batchId: first.body.batchId,
-    });
+    expect(second.body).toMatchObject({ code: "CONFLICT", data: { reason: "write_in_progress" } });
+    expect(first.body.batchId).toBeDefined();
     expect(await versionRows(b().database, project.projectId)).toHaveLength(1);
   });
 
@@ -341,9 +338,10 @@ describe("idea.freeze : idempotence, double clic et erreurs", () => {
     const project = await framingProject(b(), w());
     b().use(scripted());
     const key = `k-${randomUUID()}`;
-    expect(
-      (await ideaApi(b().app, w().scene.staff.owner).publish(project.projectId, key)).status,
-    ).toBe(200);
+    const published = await ideaApi(b().app, w().scene.staff.owner).publish(project.projectId, key);
+    expect(published.status).toBe(200);
+    // Le lot de la publication est commité avant (B892 : sinon la version attend les lots ouverts).
+    await settleBatch(b().database, published.body.batchId, "committed");
     const res = await freeze(w().scene.staff.owner, project.projectId, key);
     expect(res.status).toBe(409);
     expect(res.body.data.reason).toBe("idempotency_key_reused");

@@ -65,6 +65,7 @@ describe("N1b énumérations fermées des schémas de 0.5.0", () => {
     ]);
     expect([...api.specIndexStatusSchema.options].sort()).toEqual(["building", "failed", "ready"]);
     expect([...api.specBatchStatusSchema.options].sort()).toEqual([
+      "applied",
       "committed",
       "committing",
       "conflict",
@@ -131,6 +132,8 @@ describe("N3 types inférés exportés", () => {
     expectTypeOf<api.SpecHeadOutput>().toEqualTypeOf<{
       branch: string;
       commitSha: string;
+      pending: boolean;
+      committedSha: string | null;
       status: "building" | "ready" | "failed";
       errorCode: string | null;
       indexedAt: string;

@@ -52,6 +52,9 @@ export interface WriteMeta {
 export const STACK_LOT_TARGET = "stack-lot";
 /** Cible d'un lot de décisions acceptées (TK-115h) : sans brouillon. */
 export const ADR_LOT_TARGET = "adr-lot";
+/** Lot encore en vol : enfilé, appliqué à la tête de travail (`applied`) ou en cours de commit. */
+const IN_FLIGHT: readonly string[] = ["queued", "applied", "committing"];
+
 export type WritePhase = "idle" | "sending" | "tracking" | "indexing" | "late" | "failed" | "saved";
 export interface SavedInfo {
   meta: WriteMeta;
@@ -203,7 +206,8 @@ function useBatchOutcomes({ projectId, scope, update, keyRecord, metaRef }: Core
     (meta: WriteMeta, batch: SpecBatchOutput) => {
       const specId = writtenId(meta, batch);
       metaRef.current = { ...meta, specId };
-      if (batch.status !== "queued" && batch.status !== "committing") {
+      // `applied` (contrat 3.21.0) : en tête de travail, commit à venir ; ce n'est pas un état terminal.
+      if (!IN_FLIGHT.includes(batch.status)) {
         update({ meta: metaRef.current, batch, batchId: batch.id });
         return onBatch(batch);
       }

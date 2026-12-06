@@ -10,6 +10,7 @@ import {
   installSpecBench,
   specScene,
   updateOp,
+  workingHeadOf,
 } from "./helpers/spec-batch.ts";
 
 /** TK-44b §5 : idempotence par clé (rejeu = même lot, sans nouveau commit ni audit). */
@@ -61,8 +62,8 @@ describe("rejeu d'une clé d'idempotence (suite 2)", () => {
     b.gate.delayMs = 150;
 
     const [first, second] = await Promise.all([
-      api.submit(s.projectId, body),
-      api.submit(s.projectId, body),
+      api.submitCommitted(s.projectId, body),
+      api.submitCommitted(s.projectId, body),
     ]);
 
     expect(first.status, JSON.stringify(first.body)).toBe(200);
@@ -94,7 +95,9 @@ describe("rejeu d'une clé d'idempotence (suite 2)", () => {
 
     expect(second.body.results).toEqual(first.body.results);
     expect(await counter()).toEqual(after);
-    expect(after[0]?.last_value).toBe(2);
+    // Le premier lot complète l'arbre de la branche (TK-143) : l'indexation relève le compteur au plus grand F-nnn de la
+    // spec de départ (F-101), comme le ferait un push.
+    expect(after[0]?.last_value).toBe(101);
   });
 });
 
@@ -168,12 +171,13 @@ describe("lot terminé en échec : il ne se rejoue pas", () => {
 });
 
 describe("lot terminé en échec : il ne se rejoue pas (suite 2)", () => {
-  it("stale_base rejoué : même conflit, même batchId ; pour retenter il faut une nouvelle clé", async () => {
+  it("stale_base rejoué (autre auteur, B890) : même conflit, même batchId ; pour retenter il faut une nouvelle clé", async () => {
     const b = bench();
     const s = await specScene(b);
     const api = batchApi(b.app, s.world.actors.dev);
+    const other = batchApi(b.app, s.world.actors.admin);
     const stale = await headOf(b, s);
-    await api.submit(s.projectId, {
+    await api.submitCommitted(s.projectId, {
       idempotencyKey: "avance",
       branch: BRANCH,
       operations: [createOp("Fait avancer la tête")],
@@ -185,12 +189,12 @@ describe("lot terminé en échec : il ne se rejoue pas (suite 2)", () => {
       operations: [createOp("Trop tard")],
     };
 
-    const first = await api.submit(s.projectId, body);
-    const second = await api.submit(s.projectId, body);
-    const retry = await api.submit(s.projectId, {
+    const first = await other.submit(s.projectId, body);
+    const second = await other.submit(s.projectId, body);
+    const retry = await other.submit(s.projectId, {
       ...body,
       idempotencyKey: "perime-2",
-      baseSha: await headOf(b, s),
+      baseSha: await workingHeadOf(b, s),
     });
 
     expect(first.status).toBe(409);

@@ -78,8 +78,8 @@ describe("AI1 surface : le groupe ai et llmCredential.verify", () => {
     expect((await doc()).paths["/projects/{projectId}/ai/brief"]).toBeUndefined();
   });
 
-  it("l'OpenAPI est en 3.20.0 (le groupe ai est apparu en 0.9.0, 0.10.0 ajoute projectClient, 0.11.0 clientSpace, 0.12.0 suggestion, 0.13.0 review, 0.14.0 FORBIDDEN client_only, 1.0.0 listes longues, 1.1.0 six fournisseurs et plafond, 2.0.0 projet explicite, 2.1.0 coquille, 2.2.0 réglages, 2.3.0 fournisseurs d'IA)", async () => {
-    expect((await doc()).info.version).toBe("3.20.0");
+  it("l'OpenAPI est en 3.21.0 (le groupe ai est apparu en 0.9.0, 0.10.0 ajoute projectClient, 0.11.0 clientSpace, 0.12.0 suggestion, 0.13.0 review, 0.14.0 FORBIDDEN client_only, 1.0.0 listes longues, 1.1.0 six fournisseurs et plafond, 2.0.0 projet explicite, 2.1.0 coquille, 2.2.0 réglages, 2.3.0 fournisseurs d'IA)", async () => {
+    expect((await doc()).info.version).toBe("3.21.0");
   });
 
   it("featureCreateSchema est exporté (parité avec specBatch.submit)", () => {

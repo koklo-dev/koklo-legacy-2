@@ -25,6 +25,8 @@ import {
   PROJECT_CREATION_TABLES,
   PROJECT_VISIT_TABLES,
   SETTINGS_TABLES,
+  SPEC_DEFERRED_WRITE_INDEXES,
+  SPEC_DEFERRED_WRITE_TABLES,
   SPEC_ENTITY_TABLES,
 } from "./support/project-client-fixtures.ts";
 import { REVIEW_TABLES } from "./support/reviews-fixtures.ts";
@@ -130,6 +132,8 @@ const LATER_OBJECTS: readonly string[] = [
   ...DELIVERABLE_OVERRIDE_TABLES,
   ...SPEC_ENTITY_TABLES,
   ...INCIDENT_CONTACT_TABLES,
+  ...SPEC_DEFERRED_WRITE_TABLES,
+  ...SPEC_DEFERRED_WRITE_INDEXES,
   ...SETTINGS_TABLES,
   ...IDEA_TABLES,
   ...IDEA_ENUMS,
@@ -176,7 +180,7 @@ describe("TK-45a migration webhook_installation_index : dossier et contenu", () 
   });
 
   it("cette migration n'ajoute aucune table (50 attendues au total avec TK-97)", () => {
-    expect(expectedTables).toHaveLength(64);
+    expect(expectedTables).toHaveLength(65);
     expect(expectedTables).toContain("webhook_deliveries");
   });
 });

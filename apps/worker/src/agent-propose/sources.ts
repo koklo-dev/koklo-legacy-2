@@ -83,16 +83,22 @@ export async function specHeadOf(
   for (const branch of [WORKING_BRANCH, repo.defaultBranch]) {
     const head = await client.specHead.findFirst({
       where: { repoId: repo.id, branch },
-      include: { snapshot: { select: { commitSha: true, status: true } } },
+      include: {
+        snapshot: { select: { status: true } },
+        committedSnapshot: { select: { commitSha: true } },
+      },
     });
     if (!head) continue;
     if (head.snapshot.status === "failed") return null;
+    // L'agent lit git : la tête commitée (TK-143), jamais un instantané provisoire que le fournisseur ne connaît pas.
+    const commitSha = head.committedSnapshot?.commitSha;
+    if (commitSha === null || commitSha === undefined) return null;
     const owner = { kind: repo.installation.ownerKind, login: repo.installation.ownerLogin };
     return {
       installation: { id: repo.installation.externalId, owner },
       repo: { owner: { kind: owner.kind, login: repo.ownerLogin }, name: repo.name },
       specPath: repo.specPath,
-      commitSha: head.snapshot.commitSha,
+      commitSha,
     };
   }
   return null;

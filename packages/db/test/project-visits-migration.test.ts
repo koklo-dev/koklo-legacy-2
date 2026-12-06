@@ -59,7 +59,7 @@ describe("TK-88 migration project_visits : dossier et contenu", () => {
 
   it("expectedTables contient la table (56 au total avec TK-91)", () => {
     expect(expectedTables).toContain(TABLE);
-    expect(expectedTables).toHaveLength(64);
+    expect(expectedTables).toHaveLength(65);
   });
 
   it("le modèle ProjectVisit est un modèle d'organisation", () => {

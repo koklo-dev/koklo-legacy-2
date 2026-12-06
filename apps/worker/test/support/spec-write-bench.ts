@@ -19,6 +19,8 @@ import { startTestPostgres } from "./postgres.ts";
  *  - `WorkerConfig.githubApp?: { appId, privateKey, clientId?, clientSecret? }`.
  */
 export const SPEC_WRITE_QUEUE = "spec-write";
+export const SPEC_APPLY_QUEUE = "spec-apply";
+export const SPEC_COMMIT_QUEUE = "spec-commit";
 export const BOT = { name: "Koklo", email: "koklo-bot@users.noreply.invalid" } as const;
 export const MANIFEST =
   'projet: "demo"\norganisation: "acme"\nspec_version: 1\nextends: []\nrepos: []\n';
@@ -102,7 +104,7 @@ export interface Scene {
 export interface BatchInput {
   branch?: string;
   operations: { kind: string; specId?: string | null; payload?: Record<string, unknown> }[];
-  status?: "queued" | "committing";
+  status?: "queued" | "committing" | "applied";
   baseSha?: string | null;
   message?: string | null;
   authorRole?: string | null;
@@ -144,7 +146,10 @@ export class WorkerBench {
 
   /** Un seul worker à la fois (sinon l'ancien consommateur prend les jobs). */
   async start(
-    options: Partial<StartWorkerOptions> & { specWrite?: Record<string, number> } = {},
+    options: Partial<StartWorkerOptions> & {
+      specWrite?: Record<string, number>;
+      specCommit?: Record<string, number>;
+    } = {},
     config: Record<string, unknown> = {},
     withProvider = true,
   ): Promise<Worker> {
@@ -152,6 +157,8 @@ export class WorkerBench {
     this.worker = await startWorker(this.config(config), {
       ...(withProvider ? { gitProvider: this.spy.provider } : {}),
       specWrite: { retryLimit: 1, retryDelaySeconds: 1 },
+      // Par défaut le commit groupé attend une heure : les tests du lot B (application en base) n'en voient pas le fournisseur.
+      specCommit: { delaySeconds: 3600, retryLimit: 1, retryDelaySeconds: 1 },
       ...options,
     } as StartWorkerOptions);
     return this.worker;
@@ -313,6 +320,33 @@ export class WorkerBench {
     );
   }
 
+  /** Enfile pour `spec-apply` (TK-143), comme le fait l'API : id = batchId, clé = repoId:branche. */
+  async enqueueApply(scene: Scene, batchId: string, branch = "cadrage"): Promise<void> {
+    const worker = this.worker;
+    if (!worker) throw new Error("worker non démarré");
+    await worker.boss.send(
+      SPEC_APPLY_QUEUE,
+      { batchId },
+      { id: batchId, singletonKey: `${scene.repoId}:${branch}` },
+    );
+  }
+
+  /** Insère, enfile pour `spec-apply` et attend que le lot ne soit plus ouvert (`applied` ou résultat métier). */
+  async apply(scene: Scene, input: BatchInput) {
+    const id = await this.insertBatch(scene, input);
+    await this.enqueueApply(scene, id, input.branch);
+    return { id, row: await this.settled(id) };
+  }
+
+  /** Pointeurs de la branche : tête de travail et tête commitée. */
+  async heads(scene: Scene, branch = "cadrage") {
+    const [row] = await this.query<{ snapshot_id: string; committed_snapshot_id: string | null }>(
+      "SELECT snapshot_id, committed_snapshot_id FROM spec_heads WHERE repo_id = $1 AND branch = $2",
+      [scene.repoId, branch],
+    );
+    return row;
+  }
+
   async batch(batchId: string) {
     const [row] = await this.query<{
       status: string;
@@ -341,18 +375,32 @@ export class WorkerBench {
     );
   }
 
-  async job(batchId: string) {
-    return this.worker?.boss.getJobById(SPEC_WRITE_QUEUE, batchId);
+  /** Attend que le lot soit commité chez le fournisseur ou réglé en échec/conflit (`applied` n'est pas final). */
+  async finished(batchId: string, timeout = 40_000) {
+    return vi.waitFor(
+      async () => {
+        const row = await this.batch(batchId);
+        if (!row || ["queued", "committing", "applied"].includes(row.status)) {
+          throw new Error(`lot ${batchId} non commité (${row?.status})`);
+        }
+        return row;
+      },
+      { timeout, interval: 150 },
+    );
+  }
+
+  async job(batchId: string, queue = SPEC_WRITE_QUEUE) {
+    return this.worker?.boss.getJobById(queue, batchId);
   }
 
   /**
    * Attend que pg-boss ait finalisé le job (`completed`) : il le fait un peu après le règlement du
    * lot en base. Ne relâche rien : un job qui n'arrive jamais à `completed` fait échouer l'attente.
    */
-  async jobCompleted(batchId: string, timeout = 40_000) {
+  async jobCompleted(batchId: string, timeout = 40_000, queue = SPEC_WRITE_QUEUE) {
     return vi.waitFor(
       async () => {
-        const job = await this.job(batchId);
+        const job = await this.job(batchId, queue);
         if (job?.state !== "completed") throw new Error(`job ${batchId} : ${job?.state}`);
         return job;
       },

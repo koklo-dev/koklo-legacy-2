@@ -108,6 +108,7 @@ model Organization {
   specHeads               SpecHead[]
   specFeatures            SpecFeature[]
   specEntities            SpecEntity[]
+  specBlobs               SpecBlob[]
   specCriteria            SpecCriterion[]
   specTables              SpecTable[]
   specEndpoints           SpecEndpoint[]
@@ -179,7 +180,7 @@ model Project {
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
-  organization         Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization         Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   tickets              Ticket[]
   sprints              Sprint[]
   state                ProjectState?
@@ -710,6 +711,8 @@ enum WriteBatchStatus {
   committed
   failed
   conflict
+  /// Lot validé et appliqué à la tête de travail en base, pas encore commité chez le fournisseur (TK-143).
+  applied
 
   @@map("write_batch_status")
 }
@@ -758,6 +761,7 @@ model ProjectRepo {
   project      Project              @relation(fields: [organizationId, projectId], references: [organizationId, id], onDelete: Cascade)
   installation ProviderInstallation @relation(fields: [organizationId, installationId], references: [organizationId, id], onDelete: Cascade)
   snapshots    SpecSnapshot[]
+  blobs        SpecBlob[]
   heads        SpecHead[]
   writeBatches SpecWriteBatch[]
 
@@ -773,45 +777,80 @@ model SpecSnapshot {
   id                String          @id @default(uuid(7)) @db.Uuid
   organizationId    String          @map("organization_id") @db.Uuid
   repoId            String          @map("repo_id") @db.Uuid
-  commitSha         String          @map("commit_sha")
+  /// Nul tant que l'instantané est provisoire (`pending`, TK-143) : sa « révision » est alors `sha1("koklo-pending:" + batch_id)`, voir `revisionOf`.
+  commitSha         String?         @map("commit_sha")
   status            SpecIndexStatus
   errorCode         String?         @map("error_code")
   indexedAt         DateTime        @default(now()) @map("indexed_at") @db.Timestamptz(3)
   /// Marqueur TK-100 : posé quand les entités génériques (`spec_entities`) du snapshot sont écrites ; nul = à réindexer par la réconciliation.
   entitiesIndexedAt DateTime?       @map("entities_indexed_at") @db.Timestamptz(3)
+  /// Arbre de la spec (TK-143, B894) : `{ chemin relatif à la racine de la spec : sha de blob git }` pour tous les fichiers listés ; nul = instantané ancien, complété par l'indexation.
+  files             Json?           @db.JsonB
+  /// Instantané provisoire d'un lot appliqué mais pas encore commité chez le fournisseur (CHECK : provisoire => `batch_id`, définitif => `commit_sha`).
+  pending           Boolean         @default(false)
+  /// Lot d'écriture qui a produit l'instantané provisoire (sans clé étrangère : le lot peut être purgé avant lui).
+  batchId           String?         @map("batch_id") @db.Uuid
+  /// Instantané dont celui-ci dérive (chaîne des lots appliqués) ; nul si le parent est purgé.
+  parentSnapshotId  String?         @map("parent_snapshot_id") @db.Uuid
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  repo         ProjectRepo    @relation(fields: [organizationId, repoId], references: [organizationId, id], onDelete: Cascade)
-  heads        SpecHead[]
-  features     SpecFeature[]
-  tables       SpecTable[]
-  endpoints    SpecEndpoint[]
-  entities     SpecEntity[]
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  repo           ProjectRepo    @relation(fields: [organizationId, repoId], references: [organizationId, id], onDelete: Cascade)
+  parent         SpecSnapshot?  @relation("SnapshotParent", fields: [parentSnapshotId], references: [id], onDelete: SetNull)
+  children       SpecSnapshot[] @relation("SnapshotParent")
+  heads          SpecHead[]     @relation("HeadSnapshot")
+  committedHeads SpecHead[]     @relation("HeadCommittedSnapshot")
+  features       SpecFeature[]
+  tables         SpecTable[]
+  endpoints      SpecEndpoint[]
+  entities       SpecEntity[]
 
   @@unique([repoId, commitSha])
   @@unique([organizationId, id])
   @@index([organizationId])
+  @@index([parentSnapshotId])
   @@map("spec_snapshots")
+}
+
+/// Contenu d'un fichier de la spec lu à l'indexation (TK-143, B894), adressé par son sha de blob git : un même contenu n'est
+/// stocké qu'une fois par dépôt. Les lectures de l'API (fiches, sections de document) ne rappellent plus le fournisseur.
+model SpecBlob {
+  organizationId String   @map("organization_id") @db.Uuid
+  repoId         String   @map("repo_id") @db.Uuid
+  sha            String
+  content        String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  repo         ProjectRepo  @relation(fields: [organizationId, repoId], references: [organizationId, id], onDelete: Cascade)
+
+  @@id([repoId, sha])
+  @@index([organizationId])
+  @@map("spec_blobs")
 }
 
 /// Pointeur de branche : l'interface lit la tête d'une branche, pas un SHA.
 model SpecHead {
-  organizationId String   @map("organization_id") @db.Uuid
-  repoId         String   @map("repo_id") @db.Uuid
-  branch         String
-  snapshotId     String   @map("snapshot_id") @db.Uuid
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  organizationId      String   @map("organization_id") @db.Uuid
+  repoId              String   @map("repo_id") @db.Uuid
+  branch              String
+  /// Tête de travail : ce que lit l'équipe (instantané provisoire du dernier lot appliqué, sinon le commité).
+  snapshotId          String   @map("snapshot_id") @db.Uuid
+  /// Tête commitée (TK-143, B889) : ce que lit le client ; toujours un instantané commité chez le fournisseur.
+  committedSnapshotId String?  @map("committed_snapshot_id") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  repo         ProjectRepo  @relation(fields: [organizationId, repoId], references: [organizationId, id], onDelete: Cascade)
-  snapshot     SpecSnapshot @relation(fields: [organizationId, snapshotId], references: [organizationId, id], onDelete: Cascade)
+  organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  repo              ProjectRepo   @relation(fields: [organizationId, repoId], references: [organizationId, id], onDelete: Cascade)
+  snapshot          SpecSnapshot  @relation("HeadSnapshot", fields: [organizationId, snapshotId], references: [organizationId, id], onDelete: Cascade)
+  committedSnapshot SpecSnapshot? @relation("HeadCommittedSnapshot", fields: [organizationId, committedSnapshotId], references: [organizationId, id], onDelete: NoAction)
 
   @@id([repoId, branch])
   @@index([organizationId])
   @@index([snapshotId])
+  @@index([committedSnapshotId])
   @@map("spec_heads")
 }
 

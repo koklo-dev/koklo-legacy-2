@@ -52,7 +52,7 @@ describe("TK-100 migration spec_entities : dossier et contenu", () => {
   it("expectedTables contient les deux tables (64 au total) ; ce sont des modèles d'organisation", () => {
     expect(expectedTables).toContain("spec_entities");
     expect(expectedTables).toContain("review_versions");
-    expect(expectedTables).toHaveLength(64);
+    expect(expectedTables).toHaveLength(65);
     expect(dbPackage.TENANT_MODELS).toContain("SpecEntity");
     expect(dbPackage.TENANT_MODELS).toContain("ReviewVersion");
   });

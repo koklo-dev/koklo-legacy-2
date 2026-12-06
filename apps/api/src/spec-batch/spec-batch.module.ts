@@ -4,6 +4,7 @@ import { GitAccess } from "../repo/git-access.ts";
 import { TrackerModule } from "../tracker/tracker.module.ts";
 import { mountFirst } from "../webhook/webhook-body-parser.ts";
 import { PrismaSpecBatchRepository } from "./prisma-spec-batch.repository.ts";
+import { SettledWait } from "./settled-wait.ts";
 import { SpecBatchController } from "./spec-batch.controller.ts";
 import { SPEC_BATCH_REPOSITORY } from "./spec-batch.repository.ts";
 import { SpecBatchService } from "./spec-batch.service.ts";
@@ -15,12 +16,13 @@ import { SpecWriteQueue } from "./spec-write.queue.ts";
   controllers: [SpecBatchController],
   providers: [
     SpecBatchService,
+    SettledWait,
     SpecWriteQueue,
     GitAccess,
     { provide: SPEC_BATCH_REPOSITORY, useClass: PrismaSpecBatchRepository },
   ],
-  // `IdeaModule` (TK-89) enregistre ses lots de publication par ce service.
-  exports: [SpecBatchService],
+  // `IdeaModule` (TK-89) enregistre ses lots de publication par ce service ; `SettledWait` : Valider, versions, revues client (B892).
+  exports: [SpecBatchService, SettledWait],
 })
 export class SpecBatchModule implements OnModuleInit {
   constructor(@Inject(HttpAdapterHost) private readonly adapter: HttpAdapterHost) {}
