@@ -7,8 +7,8 @@ import { errors, input, isValid, output, proc, UUID } from "./support.ts";
  * lectures `spec.data.*`, `spec.item.get` de type `table`, compteurs `relations` et `fixtures`.
  */
 describe("TK-107 A surface", () => {
-  it("version 3.20.0", () => {
-    expect(CONTRACT_VERSION).toBe("3.20.0");
+  it("version 3.21.0", () => {
+    expect(CONTRACT_VERSION).toBe("3.21.0");
   });
 
   it.each([
@@ -224,6 +224,7 @@ describe("TK-107 A spec.data.*", () => {
   });
 });
 
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: bloc de cas d'un même ticket (TK-143 : deux champs de tête ajoutés)
 describe("TK-107 A spec.item.get table et compteurs", () => {
   it("entrée : type table avec identifiant T-slug ; refusé pour un autre identifiant", async () => {
     const schema = input("spec.item.get");
@@ -260,6 +261,8 @@ describe("TK-107 A spec.item.get table et compteurs", () => {
     const head = {
       branch: "cadrage",
       commitSha: "a".repeat(40),
+      pending: false,
+      committedSha: null,
       status: "ready",
       errorCode: null,
       indexedAt: "2026-11-13T10:00:00.000Z",

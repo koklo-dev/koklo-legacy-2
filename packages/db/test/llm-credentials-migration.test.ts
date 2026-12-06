@@ -112,7 +112,7 @@ describe("TK-51a migration llm_provider_credentials : dossier et contenu", () =>
 
   it("expectedTables contient la table (56 au total avec TK-91)", () => {
     expect(expectedTables).toContain(LLM_TABLE);
-    expect(expectedTables).toHaveLength(64);
+    expect(expectedTables).toHaveLength(65);
   });
 });
 

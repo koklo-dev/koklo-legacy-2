@@ -46,7 +46,7 @@ async function everythingWritten(scenes: WebhookScene[]): Promise<string> {
   );
   const jobs = await bench.query<{ row: string }>(
     "SELECT to_jsonb(j)::text AS row FROM pgboss.job j WHERE name = ANY($1::text[])",
-    [["reconcile", "webhook-delivery", "spec-write"]],
+    [["reconcile", "webhook-delivery", "spec-write", "spec-apply"]],
   );
   const repos = await bench.query<{ row: string }>(
     "SELECT to_jsonb(r)::text AS row FROM project_repos r",

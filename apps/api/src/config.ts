@@ -32,6 +32,8 @@ export interface AppConfig {
   githubWebhookSecret?: string;
   /** Attente maximale de `specBatch.submit` avant de rendre le lot en cours (ms) ; défaut : `SPEC_BATCH_WAIT_DEFAULT_MS`. */
   specBatchWaitMs?: number;
+  /** Attente des lots appliqués avant Valider, une version ou une revue client (ms, TK-143, B892) ; défaut : 60 s. */
+  specSettledWaitMs?: number;
   /** Plafonds des appels IA (`AI_MAX_*`, TK-54b) ; absents : `AI_LIMIT_DEFAULTS`. */
   ai?: Partial<AiLimits>;
 }
@@ -39,6 +41,8 @@ export interface AppConfig {
 const MIN_AUTH_SECRET_LENGTH = 32;
 /** Borne haute de `SPEC_BATCH_WAIT_MS` : au-delà, une requête HTTP reste ouverte trop longtemps. */
 const SPEC_BATCH_WAIT_MAX_MS = 60_000;
+/** Borne haute de `SPEC_SETTLED_WAIT_MS` (B892). */
+const SPEC_SETTLED_WAIT_MAX_MS = 120_000;
 
 /** Plafond d'un réglage `AI_MAX_*` : au-delà, le plafond ne protège plus de rien. */
 const AI_LIMIT_MAX = 100_000;
@@ -77,6 +81,10 @@ const envSchema = z.object({
   SPEC_BATCH_WAIT_MS: z.preprocess(
     (value) => (value === "" ? undefined : value),
     z.coerce.number().int().min(1).max(SPEC_BATCH_WAIT_MAX_MS).optional(),
+  ),
+  SPEC_SETTLED_WAIT_MS: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.coerce.number().int().min(1).max(SPEC_SETTLED_WAIT_MAX_MS).optional(),
   ),
   AI_MAX_CALLS_PER_HOUR_ORG: aiLimit,
   AI_MAX_CALLS_PER_HOUR_USER: aiLimit,
@@ -171,6 +179,9 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
       ? {}
       : { githubWebhookSecret: data.GITHUB_WEBHOOK_SECRET }),
     ...(data.SPEC_BATCH_WAIT_MS === undefined ? {} : { specBatchWaitMs: data.SPEC_BATCH_WAIT_MS }),
+    ...(data.SPEC_SETTLED_WAIT_MS === undefined
+      ? {}
+      : { specSettledWaitMs: data.SPEC_SETTLED_WAIT_MS }),
     ...(ai === undefined ? {} : { ai }),
   };
 }

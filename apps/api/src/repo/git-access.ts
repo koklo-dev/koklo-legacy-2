@@ -2,6 +2,7 @@ import { withOrganization } from "@koklo/db";
 import type { GitAuth, GitInstallation, GitProvider, GitUserCredentials } from "@koklo/domain";
 import type { CreationAuth, ProviderStep } from "@koklo/github";
 import { Inject, Injectable } from "@nestjs/common";
+import { DatabaseService } from "../database/database.module.ts";
 import { mapProviderError } from "./provider-errors.ts";
 import type { InstallationRecord } from "./repo.repository.ts";
 import { USER_CREDENTIALS, type UserCredentialsStore } from "./tokens.ts";
@@ -23,7 +24,28 @@ export async function step<T>(name: ProviderStep, call: () => Promise<T>): Promi
 /** Authentification auprès du fournisseur pour une installation ; aucun jeton n'est conservé ici. */
 @Injectable()
 export class GitAccess {
-  constructor(@Inject(USER_CREDENTIALS) private readonly credentials: UserCredentialsStore) {}
+  constructor(
+    @Inject(USER_CREDENTIALS) private readonly credentials: UserCredentialsStore,
+    @Inject(DatabaseService) private readonly database: DatabaseService,
+  ) {}
+
+  /**
+   * Contenu d'un fichier de la spec indexé en base (`spec_blobs`, TK-143), adressé par son sha de blob ; `undefined` s'il n'est
+   * pas stocké. Lecture sous l'organisation de l'index : la source vient d'une lecture déjà autorisée sous `ProjectScope`.
+   */
+  async committedBlob(
+    organizationId: string,
+    repoId: string,
+    sha: string,
+  ): Promise<string | undefined> {
+    const blob = await withOrganization(organizationId, () =>
+      this.database.client.specBlob.findUnique({
+        where: { repoId_sha: { repoId, sha } },
+        select: { content: true },
+      }),
+    );
+    return blob?.content;
+  }
 
   /** Jeton d'installation seul : lecture d'un dépôt, commit, branche. */
   installationAuth(provider: GitProvider, installation: InstallationRecord): Promise<GitAuth> {

@@ -29,6 +29,7 @@ export const TENANT_MODELS: readonly string[] = [
   "SpecTable",
   "SpecEndpoint",
   "SpecEntity",
+  "SpecBlob",
   "SpecFeatureTable",
   "SpecFeatureEndpoint",
   "SpecWriteBatch",

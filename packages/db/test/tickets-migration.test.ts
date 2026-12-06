@@ -23,6 +23,7 @@ import {
   PROJECT_CREATION_TABLES,
   PROJECT_VISIT_TABLES,
   SETTINGS_TABLES,
+  SPEC_DEFERRED_WRITE_TABLES,
   SPEC_ENTITY_TABLES,
 } from "./support/project-client-fixtures.ts";
 import { REVIEW_TABLES } from "./support/reviews-fixtures.ts";
@@ -48,6 +49,7 @@ const initialTables = expectedTables.filter(
     !(DELIVERABLE_OVERRIDE_TABLES as readonly string[]).includes(table) &&
     !(SPEC_ENTITY_TABLES as readonly string[]).includes(table) &&
     !(INCIDENT_CONTACT_TABLES as readonly string[]).includes(table) &&
+    !(SPEC_DEFERRED_WRITE_TABLES as readonly string[]).includes(table) &&
     !(SETTINGS_TABLES as readonly string[]).includes(table) &&
     !(IDEA_TABLES as readonly string[]).includes(table),
 );

@@ -57,7 +57,9 @@ async function recover({ provider, auth, repo, batch }: Target): Promise<Outcome
  * Retour arrière d'une migration : fichiers de la spec au PARENT du commit du lot visé (retrouvé par son trailer, dans la
  * fenêtre de 50 commits). `undefined` : commit ou parent introuvable, le plan rend alors une erreur interne.
  */
-async function parentFilesOf(target: Target): Promise<SpecFile[] | undefined> {
+export async function parentFilesOf(
+  target: Pick<Target, "provider" | "auth" | "repo" | "batch">,
+): Promise<SpecFile[] | undefined> {
   const { provider, auth, repo, batch } = target;
   const migrated = migrationBatchIdOf(batch.operations[0]?.payload ?? {});
   if (batch.operations[0]?.kind !== "spec.migrate.revert" || migrated === undefined)
@@ -161,15 +163,41 @@ const isTagExists = (error: unknown): boolean =>
 async function tagVersion(target: Target, outcome: CommittedOutcome): Promise<Outcome> {
   const name = ideaTagOf(target.batch.operations);
   if (name === undefined) return outcome;
+  return (await tagCommit(target, name, outcome.commitSha)) === "tagged"
+    ? outcome
+    : conflicted("write_conflict");
+}
+
+/** Pose le tag `name` sur `sha` ; un tag déjà présent sur un AUTRE commit n'est jamais déplacé (`conflict`). */
+export async function tagCommit(
+  target: Pick<Target, "provider" | "auth" | "repo">,
+  name: string,
+  sha: string,
+): Promise<"tagged" | "conflict"> {
   const { provider, auth, repo } = target;
   try {
-    await provider.createTag({ auth, repo, ref: outcome.commitSha, name });
+    await provider.createTag({ auth, repo, ref: sha, name });
   } catch (error) {
     if (!isTagExists(error)) throw error;
     const [pointed] = await provider.listCommits({ auth, repo, ref: name, limit: 1 });
-    if (pointed?.sha !== outcome.commitSha) return conflicted("write_conflict");
+    if (pointed?.sha !== sha) return "conflict";
   }
-  return outcome;
+  return "tagged";
+}
+
+/** Jeton d'installation et référence du dépôt d'un lot : tout appel au fournisseur part de là. */
+export async function gitSession(
+  provider: GitProvider,
+  batch: LoadedBatch,
+): Promise<{ auth: GitAuth; repo: RepoRef }> {
+  const { externalId, ownerKind, ownerLogin } = batch.installation;
+  const auth = await provider.authenticate({
+    installation: { id: externalId, owner: { kind: ownerKind, login: ownerLogin } },
+  });
+  return {
+    auth,
+    repo: { owner: { kind: ownerKind, login: batch.repo.ownerLogin }, name: batch.repo.name },
+  };
 }
 
 /**
@@ -186,11 +214,7 @@ export async function executeBatch(
   beforeWrite: () => Promise<void>,
   coAuthors: readonly BatchAuthor[] = [],
 ): Promise<Outcome> {
-  const { externalId, ownerKind, ownerLogin } = batch.installation;
-  const auth = await provider.authenticate({
-    installation: { id: externalId, owner: { kind: ownerKind, login: ownerLogin } },
-  });
-  const repo = { owner: { kind: ownerKind, login: batch.repo.ownerLogin }, name: batch.repo.name };
+  const { auth, repo } = await gitSession(provider, batch);
   const target: Target = { provider, auth, repo, batch, coAuthors, beforeWrite };
   const outcome = await commitBatch(target, author);
   return outcome.status === "committed" ? tagVersion(target, outcome) : outcome;

@@ -181,6 +181,8 @@ export const repo = {
 export const specHead = {
   branch: "cadrage",
   commitSha: SHA,
+  pending: false,
+  committedSha: SHA,
   status: "ready",
   errorCode: null,
   indexedAt: INSTANT,

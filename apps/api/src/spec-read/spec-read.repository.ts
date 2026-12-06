@@ -6,6 +6,7 @@ import type {
   SpecRefsSearchOutput,
 } from "@koklo/contract";
 
+import type { IndexedTree } from "../spec-data/committed-file.ts";
 import type { ProjectScope } from "../tracker/scope.ts";
 
 export const SPEC_READ_REPOSITORY = Symbol("SPEC_READ_REPOSITORY");
@@ -74,6 +75,8 @@ export type FeatureSource =
       /** Propriétaire du dépôt chez le fournisseur. */
       owner: { kind: "organization" | "user"; login: string };
       installation: { id: string; externalId: string; active: boolean };
+      /** Arbre et blobs indexés de l'instantané (TK-143) : lus avant git. */
+      index: IndexedTree;
     };
 
 /** Élément de l'index générique cité ou trouvé par l'autocomplétion (TK-101). */

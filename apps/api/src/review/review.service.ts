@@ -8,6 +8,7 @@ import type { z } from "zod";
 import { CLIENT_ROLE } from "../auth/roles.ts";
 import { isCurrent, validationOf } from "../client-space/validation.ts";
 import { CLOCK, type Clock } from "../clock.ts";
+import { SettledWait } from "../spec-batch/settled-wait.ts";
 import { DEFAULT_PAGE_SIZE, positionOf } from "../tracker/cursor.ts";
 import type { ProjectScope } from "../tracker/scope.ts";
 import {
@@ -32,6 +33,7 @@ export class ReviewService {
   constructor(
     @Inject(REVIEW_REPOSITORY) private readonly repository: ReviewRepository,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(SettledWait) private readonly settled: SettledWait,
   ) {}
 
   async submit(
@@ -39,6 +41,8 @@ export class ReviewService {
     role: string | undefined,
     input: SubmitReview,
   ): Promise<Submitted> {
+    // B892 : la tête commitée doit avoir rattrapé les lots appliqués ; sinon refus avant toute écriture.
+    await this.settled.ensure(scope);
     const { record, headSha, currentHash } = await this.repository.submit(
       scope,
       { role: role ?? "", now: new Date(this.clock.now()) },

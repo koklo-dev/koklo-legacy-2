@@ -7,6 +7,7 @@ import {
   orphanBatch,
   resetBench,
   runReconcile,
+  SPEC_APPLY_QUEUE,
   SPEC_WRITE_QUEUE,
 } from "./support/reconcile-bench.ts";
 import { BOT } from "./support/spec-write-bench.ts";
@@ -31,7 +32,9 @@ beforeEach(async () => {
   await resetBench(bench);
 });
 
-const jobs = (batchId: string) => jobsOf(bench, SPEC_WRITE_QUEUE, "batchId", batchId);
+/** Un lot `queued` est relancé sur `spec-apply` ; un lot `committing` (ancienne file) sur `spec-write`. */
+const jobs = (batchId: string, queue = SPEC_APPLY_QUEUE) =>
+  jobsOf(bench, queue, "batchId", batchId);
 const batch = (id: string) => bench.inner.batch(id);
 const settled = (id: string) => bench.inner.settled(id, 40_000);
 /** Audits de P2 : ceux de la passe des index de têtes (P4, `repo.reconcile.*`) sont exclus. */
@@ -66,8 +69,8 @@ describe("reconcile-stuck-write-batch-requeued", () => {
 
     const summary = await runReconcile(bench);
 
-    expect((await settled(stuck.id)).status).toBe("committed");
-    expect(await bench.inner.files(scene)).toContain("features/F-001-orpheline.md");
+    expect((await settled(stuck.id)).status).toBe("applied");
+    expect(await bench.inner.files(scene)).not.toContain("features/F-001-orpheline.md");
     const [job, ...others] = await jobs(stuck.id);
     expect(others).toEqual([]);
     expect(job?.id).not.toBe(stuck.id);
@@ -105,7 +108,7 @@ describe("reconcile-stuck-write-batch-requeued : reprise", () => {
     await runReconcile(bench);
 
     expect((await settled(stuck.id)).status).toBe("committed");
-    const rows = await jobs(stuck.id);
+    const rows = await jobs(stuck.id, SPEC_WRITE_QUEUE);
     expect(rows.some((job) => job.state === "failed")).toBe(false);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.id).not.toBe(stuck.id);
@@ -129,7 +132,7 @@ describe("reconcile-stuck-write-batch-requeued : lots à laisser", () => {
     const fresh = await orphanBatch(bench, scene, { ageMinutes: 5 });
     const other = await bench.scene();
     const alive = await orphanBatch(bench, other);
-    await liveJob(bench, SPEC_WRITE_QUEUE, { batchId: alive.id }, alive.singletonKey, alive.id);
+    await liveJob(bench, SPEC_APPLY_QUEUE, { batchId: alive.id }, alive.singletonKey, alive.id);
 
     const summary = await runReconcile(bench);
 

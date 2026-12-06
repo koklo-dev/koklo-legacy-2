@@ -47,6 +47,7 @@ const EXPECTED_TENANT_MODELS = [
   "DeliverableOverride",
   "ProjectIncidentContact",
   "SpecEntity",
+  "SpecBlob",
   "ReviewVersion",
   "InvitationProject",
   "NotificationPreference",

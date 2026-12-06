@@ -987,6 +987,14 @@ sequenceDiagram
 - Re-indexing a commit is idempotent (`UNIQUE(repo_id, commit_sha)`); the UI reads the head of a
   branch (`spec_heads`), never a SHA. Bot writes go through `spec_write_batches`, one batch per
   commit, with the batch id as the `Koklo-Ops:` trailer.
+- **Deferred write (TK-143, ADR 0024).** A spec batch no longer waits for the provider. `spec-apply`
+  applies it in the database (provisional snapshot `pending`, tree and blobs in `spec_snapshots.files` and
+  `spec_blobs`, `spec_heads.snapshot_id` = working head read by the team) and the batch is `applied`;
+  `spec-commit` then writes ONE commit per burst (all the `applied` batches of the branch, one `Koklo-Ops:`
+  trailer each, one `writeCommit` guarded by the expected head) and moves `spec_heads.committed_snapshot_id`
+  (committed head read by the client). A foreign head replays the batches on it; a webhook or P4 pass never moves
+  the working head back while an `applied` batch exists. `review.submit` and `idea.freeze` wait for open batches
+  (60 s, then 409 `write_in_progress`).
 - The worker job and the indexer are TK-45b (next sections); the HTTP endpoint that receives and
   enqueues deliveries is TK-45c1 (below).
 

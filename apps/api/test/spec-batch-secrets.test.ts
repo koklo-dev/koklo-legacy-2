@@ -49,7 +49,7 @@ describe("aucune fuite de secret ni d'identifiant interne", () => {
       ),
       audit: JSON.stringify(await auditRowsFull(b.database, s.world.organizationId)),
       file: JSON.stringify(
-        await b.database.query("SELECT data FROM pgboss.job WHERE name = 'spec-write'"),
+        await b.database.query("SELECT data FROM pgboss.job WHERE name = 'spec-apply'"),
       ),
     };
     for (const [where, text] of Object.entries(haystacks)) {
@@ -65,7 +65,7 @@ describe("aucune fuite de secret ni d'identifiant interne (suite 2)", () => {
     const ok = await submitOk(b, s, [createOp("Payload")]);
 
     const jobs = await b.database.query<{ data: Record<string, unknown> }>(
-      "SELECT data FROM pgboss.job WHERE name = 'spec-write' AND data->>'batchId' = $1",
+      "SELECT data FROM pgboss.job WHERE name = 'spec-apply' AND data->>'batchId' = $1",
       [ok.id],
     );
 
@@ -92,7 +92,7 @@ describe("aucune fuite de secret ni d'identifiant interne (suite 2)", () => {
 });
 
 describe("aucune fuite de secret ni d'identifiant interne (suite 3)", () => {
-  it("une panne prolongée du fournisseur : lot failed PROVIDER_UNAVAILABLE rendu en 503, sans message brut ni jeton", async () => {
+  it("une panne prolongée du fournisseur : lot failed PROVIDER_UNAVAILABLE lu par get, sans message brut ni jeton", async () => {
     const b = bench();
     const s = await specScene(b);
     const raw = "SECRET-RAW-BODY ghs_leak";
@@ -106,13 +106,24 @@ describe("aucune fuite de secret ni d'identifiant interne (suite 3)", () => {
       batch([createOp("Panne")], { branch: BRANCH }),
     );
 
-    expect(res.status).toBe(503);
-    expect(res.body.code).toBe("PROVIDER_UNAVAILABLE");
-    await vi.waitFor(async () => {
-      const [row] = await batchRows(b.database, s.projectId);
-      expect(row).toMatchObject({ status: "failed", error_code: "PROVIDER_UNAVAILABLE" });
-    });
-    const text = JSON.stringify([res.body, await batchRows(b.database, s.projectId), b.logs]);
+    // TK-143 : le lot est appliqué (200) ; la panne n'est atteinte qu'au commit groupé, vue ensuite par `get`.
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    await vi.waitFor(
+      async () => {
+        const [row] = await batchRows(b.database, s.projectId);
+        expect(row).toMatchObject({ status: "failed", error_code: "PROVIDER_UNAVAILABLE" });
+      },
+      { timeout: 20_000, interval: 200 },
+    );
+    const seen = await batchApi(b.app, s.world.actors.dev).get(s.projectId, res.body.id);
+    expect(seen.status, JSON.stringify(seen.body)).toBe(200);
+    expect(seen.body).toMatchObject({ status: "failed", errorCode: "PROVIDER_UNAVAILABLE" });
+    const text = JSON.stringify([
+      res.body,
+      seen.body,
+      await batchRows(b.database, s.projectId),
+      b.logs,
+    ]);
     expect(text).not.toContain("ghs_leak");
     expect(text).not.toContain("SECRET-RAW-BODY");
   });

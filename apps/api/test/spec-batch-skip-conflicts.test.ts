@@ -107,7 +107,10 @@ async function stagingConflict(b: SpecBench) {
   await stagingHead(b, s);
   const ids = await acceptedProposals(b, s, STAGED.length);
   const api = batchApi(b.app, s.world.actors.dev);
-  const first = await api.submit(s.projectId, batch(STAGED, { branch: BRANCH, proposalIds: ids }));
+  const first = await api.submitCommitted(
+    s.projectId,
+    batch(STAGED, { branch: BRANCH, proposalIds: ids }),
+  );
   return { s, ids, api, first };
 }
 
@@ -128,7 +131,7 @@ describe("specBatch.submit avec skipConflicts (TK-114e)", () => {
   it("scénario staging : réessai → lot committed, tout le reste écrit, la section déjà présente rejetée (TK-114g)", async () => {
     const b = bench();
     const { s, ids, api } = await stagingConflict(b);
-    const res = await api.submit(
+    const res = await api.submitCommitted(
       s.projectId,
       batch(STAGED, { branch: BRANCH, proposalIds: ids, skipConflicts: { proposals: ids } }),
     );
@@ -186,7 +189,7 @@ describe("specBatch.submit avec skipConflicts (TK-114e)", () => {
     await stagingHead(b, s);
     const [id = ""] = await acceptedProposals(b, s, 1);
     const before = (await batchRows(b.database, s.projectId)).length;
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch([section(SECTION)], {
         branch: BRANCH,
@@ -226,7 +229,7 @@ describe("specBatch.submit avec skipConflicts (TK-114e)", () => {
       { kind: "component.update", specId: "C-disparu", responsibility: "Sert." },
       section("Observabilité"),
     ];
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch(operations, {
         branch: BRANCH,
@@ -265,12 +268,12 @@ describe("specBatch.submit avec skipConflicts (TK-114e)", () => {
       { proposalIds: [a], skipConflicts: { proposals: [a, c] } },
       { skipConflicts: { proposals: [a, c] } },
     ]) {
-      const res = await api.submit(s.projectId, batch(two, { branch: BRANCH, ...extra }));
+      const res = await api.submitCommitted(s.projectId, batch(two, { branch: BRANCH, ...extra }));
       expect(res.status, JSON.stringify(extra)).toBe(422);
       expect(res.body.code).toBe("VALIDATION");
     }
     await submitOk(b, s, [section("Un")], { proposalIds: [a] });
-    const again = await api.submit(
+    const again = await api.submitCommitted(
       s.projectId,
       batch([section("Autre")], {
         branch: BRANCH,
@@ -288,7 +291,7 @@ describe("specBatch.submit avec skipConflicts (TK-114e)", () => {
     const [, failed] = await batchRows(b.database, s.projectId);
     const other = await specScene(b);
     const before = (await batchRows(b.database, other.projectId)).length;
-    const res = await batchApi(b.app, other.world.actors.dev).submit(
+    const res = await batchApi(b.app, other.world.actors.dev).submitCommitted(
       other.projectId,
       batch(STAGED, { branch: BRANCH, proposalIds: ids, skipConflicts: { proposals: ids } }),
     );
@@ -309,8 +312,8 @@ describe("specBatch.submit avec skipConflicts (TK-114e)", () => {
       skipConflicts: { proposals: ids },
       idempotencyKey: `k-${randomUUID()}-r1`,
     });
-    const first = await api.submit(s.projectId, body);
-    const replay = await api.submit(s.projectId, body);
+    const first = await api.submitCommitted(s.projectId, body);
+    const replay = await api.submitCommitted(s.projectId, body);
     expect(first.status, JSON.stringify(first.body)).toBe(200);
     expect(replay.status, JSON.stringify(replay.body)).toBe(200);
     expect(replay.body.id).toBe(first.body.id);
@@ -323,7 +326,7 @@ describe("specBatch.submit avec skipConflicts (TK-114e)", () => {
       const b = bench();
       const s = await specScene(b);
       const [id = ""] = await acceptedProposals(b, s, 1);
-      const res = await batchApi(b.app, s.world.actors[role]).submit(
+      const res = await batchApi(b.app, s.world.actors[role]).submitCommitted(
         s.projectId,
         batch([section("Un")], {
           branch: BRANCH,

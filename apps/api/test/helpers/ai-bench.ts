@@ -323,7 +323,8 @@ export function installAiBench(hooks: {
           ? {}
           : { encryptionKey: over.encryptionKey ?? ENCRYPTION_KEY }),
         logStream: over.logStream ?? { write: (line: string) => void lines.push(line) },
-        config: { ai: { ...WIDE_LIMITS, ...(over.limits ?? {}) } },
+        // Aucun worker sur ce banc : un lot ouvert ne se règle jamais, l'attente de B892 est courte.
+        config: { ai: { ...WIDE_LIMITS, ...(over.limits ?? {}) }, specSettledWaitMs: 300 },
         configure: (builder) =>
           withDoubles(
             builder,

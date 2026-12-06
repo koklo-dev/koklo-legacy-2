@@ -58,12 +58,7 @@
             "properties": {
               "reason": {
                 "enum": [
-                  "baseline_not_open",
-                  "review_incomplete",
-                  "stack_missing",
-                  "choices_open",
-                  "threats_open",
-                  "data_unclassified"
+                  "write_in_progress"
                 ],
                 "type": "string"
               }
@@ -99,7 +94,13 @@
             "properties": {
               "reason": {
                 "enum": [
-                  "no_client"
+                  "baseline_not_open",
+                  "review_incomplete",
+                  "stack_missing",
+                  "choices_open",
+                  "threats_open",
+                  "data_unclassified",
+                  "write_in_progress"
                 ],
                 "type": "string"
               }
@@ -126,6 +127,42 @@
         "type": "object"
       },
       "Conflict12": {
+        "properties": {
+          "code": {
+            "const": "CONFLICT"
+          },
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "no_client"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason"
+            ],
+            "type": "object"
+          },
+          "defined": {
+            "const": true
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "data"
+        ],
+        "title": "CONFLICT",
+        "type": "object"
+      },
+      "Conflict13": {
         "properties": {
           "code": {
             "const": "CONFLICT"
@@ -162,7 +199,7 @@
         "title": "CONFLICT",
         "type": "object"
       },
-      "Conflict13": {
+      "Conflict14": {
         "properties": {
           "code": {
             "const": "CONFLICT"
@@ -1903,7 +1940,7 @@
   },
   "info": {
     "title": "Koklo API",
-    "version": "3.20.0"
+    "version": "3.21.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2323,7 +2360,7 @@
                       "$ref": "#/components/schemas/LlmNotConfigured"
                     },
                     {
-                      "$ref": "#/components/schemas/Conflict13"
+                      "$ref": "#/components/schemas/Conflict14"
                     },
                     {
                       "$ref": "#/components/schemas/UndefinedError"
@@ -18192,7 +18229,7 @@
                       "$ref": "#/components/schemas/LlmCapReached"
                     },
                     {
-                      "$ref": "#/components/schemas/Conflict12"
+                      "$ref": "#/components/schemas/Conflict13"
                     },
                     {
                       "$ref": "#/components/schemas/UndefinedError"
@@ -20558,13 +20595,16 @@
                       "$ref": "#/components/schemas/SpecBatchConflict"
                     },
                     {
+                      "$ref": "#/components/schemas/Conflict10"
+                    },
+                    {
                       "$ref": "#/components/schemas/UndefinedError"
                     }
                   ]
                 }
               }
             },
-            "description": "Conflit sur le lot d'écriture de la spec"
+            "description": "Conflit sur le lot d'écriture de la spec, Conflit avec l'état actuel"
           },
           "429": {
             "content": {
@@ -26890,7 +26930,7 @@
                 "schema": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/Conflict12"
+                      "$ref": "#/components/schemas/Conflict13"
                     },
                     {
                       "$ref": "#/components/schemas/UndefinedError"
@@ -27832,7 +27872,7 @@
                 "schema": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/Conflict10"
+                      "$ref": "#/components/schemas/Conflict11"
                     },
                     {
                       "$ref": "#/components/schemas/StaleVersion"
@@ -28004,7 +28044,7 @@
                 "schema": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/Conflict11"
+                      "$ref": "#/components/schemas/Conflict12"
                     },
                     {
                       "$ref": "#/components/schemas/UndefinedError"
@@ -28245,6 +28285,17 @@
                           "pattern": "^[0-9a-f]{40}$",
                           "type": "string"
                         },
+                        "committedSha": {
+                          "anyOf": [
+                            {
+                              "pattern": "^[0-9a-f]{40}$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "counts": {
                           "additionalProperties": false,
                           "properties": {
@@ -28336,6 +28387,9 @@
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
                           "type": "string"
                         },
+                        "pending": {
+                          "type": "boolean"
+                        },
                         "status": {
                           "enum": [
                             "building",
@@ -28348,6 +28402,8 @@
                       "required": [
                         "branch",
                         "commitSha",
+                        "pending",
+                        "committedSha",
                         "status",
                         "errorCode",
                         "indexedAt",
@@ -36431,6 +36487,7 @@
                     "status": {
                       "enum": [
                         "queued",
+                        "applied",
                         "committing",
                         "committed",
                         "failed",
@@ -37015,6 +37072,7 @@
                     "status": {
                       "enum": [
                         "queued",
+                        "applied",
                         "committing",
                         "committed",
                         "failed",
@@ -46276,6 +46334,7 @@
                     "status": {
                       "enum": [
                         "queued",
+                        "applied",
                         "committing",
                         "committed",
                         "failed",
@@ -47303,6 +47362,7 @@
                     "status": {
                       "enum": [
                         "queued",
+                        "applied",
                         "committing",
                         "committed",
                         "failed",
@@ -48576,6 +48636,7 @@
                     "status": {
                       "enum": [
                         "queued",
+                        "applied",
                         "committing",
                         "committed",
                         "failed",
@@ -49877,6 +49938,7 @@
                     "status": {
                       "enum": [
                         "queued",
+                        "applied",
                         "committing",
                         "committed",
                         "failed",
@@ -50904,6 +50966,7 @@
                     "status": {
                       "enum": [
                         "queued",
+                        "applied",
                         "committing",
                         "committed",
                         "failed",
@@ -51221,7 +51284,7 @@
                 "schema": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/Conflict10"
+                      "$ref": "#/components/schemas/Conflict11"
                     },
                     {
                       "$ref": "#/components/schemas/StaleVersion"
@@ -53952,6 +54015,7 @@
                     "status": {
                       "enum": [
                         "queued",
+                        "applied",
                         "committing",
                         "committed",
                         "failed",

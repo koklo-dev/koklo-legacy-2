@@ -6,7 +6,7 @@ covers_commit: e347d835
 ---
 # 0024 — Écrire la spec d'abord en base, la commiter dans git en arrière-plan
 
-- **Statut** : accepté le 2026-12-06 (demande de l'utilisateur) ; mis en œuvre par TK-143 (serveur) et TK-144 (écran)
+- **Statut** : accepté le 2026-12-06 (demande de l'utilisateur) ; mis en œuvre par TK-143 (serveur, lots A à C livrés le 2026-12-06 ; purge des blobs orphelins restante) et TK-144 (écran)
 - **Date** : 2026-12-06
 - **Décideurs** : l'utilisateur (demande pendant la recette du 2026-12-06), developer
 

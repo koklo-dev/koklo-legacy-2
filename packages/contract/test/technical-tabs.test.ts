@@ -17,9 +17,9 @@ const batch = (operations: unknown[]) => ({ projectId: UUID, idempotencyKey: "k-
 const ok = (operation: unknown) => isValid(input("specBatch.submit"), batch([operation]));
 
 describe("TK-115 surface", () => {
-  it("version 3.20.0 (additif : mineure)", async () => {
-    expect(CONTRACT_VERSION).toBe("3.20.0");
-    expect((await doc()).info.version).toBe("3.20.0");
+  it("version 3.21.0 (additif : mineure)", async () => {
+    expect(CONTRACT_VERSION).toBe("3.21.0");
+    expect((await doc()).info.version).toBe("3.21.0");
   });
 
   it.each([
@@ -231,6 +231,8 @@ describe("TK-115 lectures", () => {
     const head = {
       branch: "cadrage",
       commitSha: SHA,
+      pending: false,
+      committedSha: null,
       status: "ready",
       errorCode: null,
       indexedAt: "2026-11-27T10:00:00.000Z",

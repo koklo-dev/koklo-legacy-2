@@ -1,3 +1,4 @@
+import { indexedTreeOf } from "../spec-data/committed-file.ts";
 import type { Snapshot, SpecHeadResolver } from "../spec-read/spec-head-resolver.ts";
 import type { Revision } from "../spec-read/spec-read.repository.ts";
 import type { Tx } from "../tracker/project-transactions.ts";
@@ -41,5 +42,6 @@ export async function gitSourceOf(tx: Tx, found: Found, snapshot: Snapshot): Pro
       externalId: installation?.externalId ?? "",
       active: installation?.status === "active",
     },
+    index: indexedTreeOf(found.repo, snapshot),
   };
 }

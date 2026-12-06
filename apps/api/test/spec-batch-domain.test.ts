@@ -49,8 +49,8 @@ describe("règles : compteur rule", () => {
     const s = await specScene(b);
     const api = batchApi(b.app, s.world.actors.dev);
     const [first, second] = await Promise.all([
-      api.submit(s.projectId, batch([rule("Délai de rétractation")], { branch: BRANCH })),
-      api.submit(s.projectId, batch([rule("Plafond de paiement")], { branch: BRANCH })),
+      api.submitCommitted(s.projectId, batch([rule("Délai de rétractation")], { branch: BRANCH })),
+      api.submitCommitted(s.projectId, batch([rule("Plafond de paiement")], { branch: BRANCH })),
     ]);
     expect(first.status, JSON.stringify(first.body)).toBe(200);
     expect(second.status, JSON.stringify(second.body)).toBe(200);
@@ -88,7 +88,7 @@ describe("règles : compteur rule", () => {
     const b = bench();
     const s = await specScene(b);
     const head = await headOf(b, s);
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch([rule("Cite", { features: ["F-999"] })], { branch: BRANCH }),
     );
@@ -109,7 +109,7 @@ describe("rôles et parcours : identifiants d'après le texte", () => {
     const created = await submitOk(b, s, [role("Chef d'agence")]);
     expect(created.results[0]?.specId).toBe("RL-chef-d-agence");
     expect((await fileOf(b, s, "domain/roles.yaml")).content).toContain("RL-chef-d-agence");
-    const again = await batchApi(b.app, s.world.actors.dev).submit(
+    const again = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch([role("Chef d'agence")], { branch: BRANCH }),
     );
@@ -127,12 +127,13 @@ describe("rôles et parcours : identifiants d'après le texte", () => {
   });
 });
 
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: suite de cas d'une même règle de droits, un test par rôle
 describe("droits (B340)", () => {
   it("le designer écrit un parcours, mais ni règle ni rôle (FORBIDDEN, rien n'est commité)", async () => {
     const b = bench();
     const s = await specScene(b);
     const designer = batchApi(b.app, s.world.actors.designer);
-    const ok = await designer.submit(
+    const ok = await designer.submitCommitted(
       s.projectId,
       batch([flow("Parcours design")], { branch: BRANCH }),
     );
@@ -140,7 +141,10 @@ describe("droits (B340)", () => {
     expect(ok.body.status).toBe("committed");
     const head = await headOf(b, s);
     for (const operation of [rule("Interdite"), role("Interdit")]) {
-      const res = await designer.submit(s.projectId, batch([operation], { branch: BRANCH }));
+      const res = await designer.submitCommitted(
+        s.projectId,
+        batch([operation], { branch: BRANCH }),
+      );
       expect(res.status).toBe(403);
       expect(res.body.code).toBe("FORBIDDEN");
     }
@@ -153,7 +157,7 @@ describe("droits (B340)", () => {
       const b = bench();
       const s = await specScene(b);
       for (const operation of [rule("R"), role("R"), flow("R")]) {
-        const res = await batchApi(b.app, s.world.actors[actor]).submit(
+        const res = await batchApi(b.app, s.world.actors[actor]).submitCommitted(
           s.projectId,
           batch([operation], { branch: BRANCH }),
         );

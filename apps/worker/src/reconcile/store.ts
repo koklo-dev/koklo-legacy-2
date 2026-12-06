@@ -16,6 +16,8 @@ export interface OrphanBatchRow {
   readonly organizationId: string;
   readonly repoId: string;
   readonly branch: string;
+  /** `queued` : jamais appliqué (`spec-apply`) ; `applied` : pas encore commité (`spec-commit`) ; `committing` : ancienne file `spec-write`. */
+  readonly status: string;
 }
 
 /**
@@ -50,11 +52,11 @@ export class ReconcileStore {
     });
   }
 
-  /** Lots ouverts (`queued`/`committing`) enfilés avant `olderThan`, les plus anciens d'abord. */
+  /** Lots ouverts (`queued`/`applied`/`committing`) enfilés avant `olderThan`, les plus anciens d'abord. */
   async openBatches(olderThan: Date, limit: number): Promise<OrphanBatchRow[]> {
     return this.raw.specWriteBatch.findMany({
-      where: { status: { in: ["queued", "committing"] }, enqueuedAt: { lt: olderThan } },
-      select: { id: true, organizationId: true, repoId: true, branch: true },
+      where: { status: { in: ["queued", "applied", "committing"] }, enqueuedAt: { lt: olderThan } },
+      select: { id: true, organizationId: true, repoId: true, branch: true, status: true },
       orderBy: { enqueuedAt: "asc" },
       take: limit,
     });

@@ -1,7 +1,14 @@
 import type { SpecBatchErrorCode } from "@koklo/domain";
 
 /** Statut d'un lot (colonne `write_batch_status`). */
-export type BatchStatus = "queued" | "committing" | "committed" | "failed" | "conflict";
+export type BatchStatus =
+  | "queued"
+  | "committing"
+  | "committed"
+  | "failed"
+  | "conflict"
+  /** Appliqué à la tête de travail en base, pas encore commité chez le fournisseur (TK-143). */
+  | "applied";
 
 export interface BatchOperation {
   /** Position en base (base 1). */

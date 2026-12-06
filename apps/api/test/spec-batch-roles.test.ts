@@ -50,7 +50,7 @@ describe("specBatch.submit : rôles", () => {
       const b = bench();
       const s = await specScene(b);
 
-      const res = await batchApi(b.app, s.world.actors[role]).submit(
+      const res = await batchApi(b.app, s.world.actors[role]).submitCommitted(
         s.projectId,
         batch([createOp("Interdit")], { branch: BRANCH }),
       );
@@ -68,7 +68,7 @@ const submitAs = async (operations: unknown[]) => {
   const b = bench();
   const s = await specScene(b);
   const head = await headOf(b, s);
-  const res = await batchApi(b.app, s.world.actors.designer).submit(
+  const res = await batchApi(b.app, s.world.actors.designer).submitCommitted(
     s.projectId,
     batch(operations, { branch: BRANCH }),
   );
@@ -191,7 +191,10 @@ describe("appartenance au projet (anti-IDOR), avant tout accès", () => {
     const api = batchApi(b.app, s.world.actors.owner);
 
     for (const projectId of [foreign.projectId, randomUUID()]) {
-      const res = await api.submit(projectId, batch([createOp("Intrus")], { branch: BRANCH }));
+      const res = await api.submitCommitted(
+        projectId,
+        batch([createOp("Intrus")], { branch: BRANCH }),
+      );
       expect(res.status, projectId).toBe(404);
       expect(res.body.code).toBe("NOT_FOUND");
     }
@@ -204,7 +207,7 @@ describe("appartenance au projet (anti-IDOR), avant tout accès", () => {
     const b = bench();
     const world = await createWorld(b.database);
 
-    const res = await batchApi(b.app, world.actors.owner).submit(
+    const res = await batchApi(b.app, world.actors.owner).submitCommitted(
       world.projectId,
       batch([createOp("Sans dépôt")], { branch: BRANCH }),
     );
@@ -226,7 +229,7 @@ describe("fournisseur non configuré (GIT_PROVIDER nul)", () => {
     });
     const jobs = await jobCount(b.database);
     try {
-      const res = await batchApi(app, s.world.actors.dev).submit(
+      const res = await batchApi(app, s.world.actors.dev).submitCommitted(
         s.projectId,
         batch([createOp("Sans App")], { branch: BRANCH }),
       );
@@ -250,7 +253,7 @@ describe("fournisseur non configuré (GIT_PROVIDER nul)", () => {
       waitMs: 500,
     });
     try {
-      const res = await batchApi(app, s.world.actors.client).submit(
+      const res = await batchApi(app, s.world.actors.client).submitCommitted(
         s.projectId,
         batch([deleteOp("F-101")], { branch: BRANCH }),
       );

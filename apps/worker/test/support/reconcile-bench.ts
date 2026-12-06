@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { vi } from "vitest";
-import { createPayload, SPEC_WRITE_QUEUE } from "./spec-write-bench.ts";
+import { createPayload, SPEC_APPLY_QUEUE, SPEC_WRITE_QUEUE } from "./spec-write-bench.ts";
 import { DELIVERY_QUEUE, WAIT_MS, type WebhookBench, type WebhookScene } from "./webhook-bench.ts";
 
 /**
@@ -18,7 +18,7 @@ import { DELIVERY_QUEUE, WAIT_MS, type WebhookBench, type WebhookScene } from ".
  *    id, même `singletonKey`, même charge minimale.
  */
 export const RECONCILE_QUEUE = "reconcile";
-export { DELIVERY_QUEUE, SPEC_WRITE_QUEUE };
+export { DELIVERY_QUEUE, SPEC_APPLY_QUEUE, SPEC_WRITE_QUEUE };
 
 const MINUTE = 60_000;
 export const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * MINUTE);
@@ -50,7 +50,7 @@ export async function resetBench(bench: WebhookBench): Promise<void> {
   await bench.query("DELETE FROM spec_write_batches");
   await bench.query("DELETE FROM webhook_deliveries");
   await bench.query("DELETE FROM pgboss.job WHERE name = ANY($1::text[])", [
-    [DELIVERY_QUEUE, SPEC_WRITE_QUEUE, RECONCILE_QUEUE],
+    [DELIVERY_QUEUE, SPEC_WRITE_QUEUE, SPEC_APPLY_QUEUE, RECONCILE_QUEUE],
   ]);
   bench.lines.length = 0;
   bench.spy.reset();

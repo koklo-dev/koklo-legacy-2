@@ -50,7 +50,7 @@ describe("TK-100 migration deliverable_overrides : dossier et contenu", () => {
 
   it("expectedTables contient la table (64 au total) ; le modèle est un modèle d'organisation", () => {
     expect(expectedTables).toContain("deliverable_overrides");
-    expect(expectedTables).toHaveLength(64);
+    expect(expectedTables).toHaveLength(65);
     expect(dbPackage.TENANT_MODELS).toContain("DeliverableOverride");
   });
 });

@@ -3,6 +3,7 @@ import { ORPCError } from "@orpc/server";
 import type { BatchRecord } from "./spec-batch.repository.ts";
 import type { SkippedOperation } from "./spec-batch-precheck.ts";
 
+/** Ouvert : `submit` attend encore. `applied` ne l'est pas (B888) : le lot est en tête de travail, le commit suit sans l'attente. */
 export const isOpen = (status: BatchRecord["status"]): boolean =>
   status === "queued" || status === "committing";
 

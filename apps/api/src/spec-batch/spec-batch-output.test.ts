@@ -33,8 +33,15 @@ describe("outputOf", () => {
   it("isOpen : queued et committing seulement", () => {
     expect(["queued", "committing"].every((s) => isOpen(s as BatchRecord["status"]))).toBe(true);
     expect(
-      ["committed", "failed", "conflict"].some((s) => isOpen(s as BatchRecord["status"])),
+      ["applied", "committed", "failed", "conflict"].some((s) =>
+        isOpen(s as BatchRecord["status"]),
+      ),
     ).toBe(false);
+  });
+
+  it("applied (TK-143) : non ouvert, servi committing au contrat tant que 3.21.0 n'existe pas", () => {
+    expect(outputOf(record({ status: "applied" })).status).toBe("committing");
+    expect(outputOf(record({ status: "committed" })).status).toBe("committed");
   });
 });
 

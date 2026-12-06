@@ -8,7 +8,7 @@ import { isRecord } from "../job-support.ts";
 import { contributorIdsOf } from "./idea-payload.ts";
 import type { BatchAuthor, BatchStatus, LoadedBatch, Outcome } from "./types.ts";
 
-const OPEN: BatchStatus[] = ["queued", "committing"];
+const OPEN: BatchStatus[] = ["queued", "committing", "applied"];
 
 /**
  * Accès base du job. Le lot n'est connu que par son identifiant : l'organisation se lit d'abord

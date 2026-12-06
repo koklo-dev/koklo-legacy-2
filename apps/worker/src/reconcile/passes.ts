@@ -2,6 +2,8 @@ import {
   installationDeliveryKey,
   pushDeliveryKey,
   RECONCILE_MAX_REQUEUES_DEFAULT,
+  SPEC_APPLY_QUEUE,
+  SPEC_COMMIT_QUEUE,
   SPEC_WRITE_QUEUE,
   specWriteSingletonKey,
   WEBHOOK_DELIVERY_QUEUE,
@@ -71,7 +73,12 @@ export function deliveriesPass(deps: PassDeps): () => Promise<PassCount> {
   };
 }
 
-/** P2 : lots `queued`/`committing` plus vieux que la grâce sans job vivant ; un audit système par lot relancé. */
+const queueOf = (status: string): string => {
+  if (status === "committing") return SPEC_WRITE_QUEUE;
+  return status === "applied" ? SPEC_COMMIT_QUEUE : SPEC_APPLY_QUEUE;
+};
+
+/** P2 : lots `queued` (file `spec-apply`), `applied` (file `spec-commit`) ou `committing` (file `spec-write`) plus vieux que la grâce sans job vivant ; un audit système par lot relancé. */
 export function batchesPass(deps: PassDeps): () => Promise<PassCount> {
   return async () => {
     const rows = await deps.store.openBatches(
@@ -81,7 +88,7 @@ export function batchesPass(deps: PassDeps): () => Promise<PassCount> {
     return requeueAll(
       deps.boss,
       rows.map((row) => ({
-        queue: SPEC_WRITE_QUEUE,
+        queue: queueOf(row.status),
         field: "batchId",
         rowId: row.id,
         singletonKey: specWriteSingletonKey(row.repoId, row.branch),

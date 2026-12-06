@@ -3,7 +3,7 @@ import { CONTRACT_VERSION, generateOpenApi } from "../src/index.ts";
 import { errors, INSTANT, isValid, output, parsed, UUID } from "./support.ts";
 
 /**
- * TK-115b (contrat 3.20.0, additif, B846 à B851) : `launch.report` rendu aussi au cahier technique et à la Sécurité avec
+ * TK-115b (contrat 3.21.0, additif, B846 à B851) : `launch.report` rendu aussi au cahier technique et à la Sécurité avec
  * les étapes écartées nommées ; `review.submit` refuse `stack_missing`.
  */
 const REPORT = {
@@ -38,11 +38,11 @@ const step = (over: object = {}) => ({
   ...over,
 });
 
-describe("contrat 3.20.0", () => {
-  it("version 3.20.0 (additif : mineure)", async () => {
-    expect(CONTRACT_VERSION).toBe("3.20.0");
+describe("contrat 3.21.0", () => {
+  it("version 3.21.0 (additif : mineure)", async () => {
+    expect(CONTRACT_VERSION).toBe("3.21.0");
     const doc = (await generateOpenApi()) as { info: { version: string } };
-    expect(doc.info.version).toBe("3.20.0");
+    expect(doc.info.version).toBe("3.21.0");
   });
 
   it("report.discardedSteps : facultatif, rendu tel quel", async () => {

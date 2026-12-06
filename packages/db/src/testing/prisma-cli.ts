@@ -86,6 +86,7 @@ export const expectedTables = [
   "deliverable_overrides",
   // TK-100 lot B : index d'entités générique et hachage du contenu validé.
   "spec_entities",
+  "spec_blobs",
   "review_versions",
   // TK-117 : contact en cas d'incident d'un projet (écrit par le client lié).
   "project_incident_contacts",

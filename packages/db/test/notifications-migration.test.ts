@@ -49,6 +49,12 @@ const withoutReviewKinds = (enums: string[]) =>
         : entry,
     )
     .map((entry) =>
+      // TK-143 : l'état `applied` de `write_batch_status` est postérieur à cette migration.
+      entry.startsWith("write_batch_status:")
+        ? "write_batch_status:queued,committing,committed,failed,conflict"
+        : entry,
+    )
+    .map((entry) =>
       // TK-104 : la valeur `withdrawn` de `review_status` est postérieure à cette migration.
       entry.startsWith("review_status:") ? "review_status:approved,changes_requested" : entry,
     );
@@ -152,7 +158,7 @@ describe("TK-51d migration notifications : dossier et contenu", () => {
 
   it("expectedTables contient la table (56 au total avec TK-91)", () => {
     for (const table of NOTIFICATION_TABLES) expect(expectedTables).toContain(table);
-    expect(expectedTables).toHaveLength(64);
+    expect(expectedTables).toHaveLength(65);
   });
 });
 

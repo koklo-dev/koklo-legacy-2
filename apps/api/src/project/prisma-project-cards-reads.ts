@@ -1,3 +1,4 @@
+import { revisionOf } from "@koklo/db";
 import type { ReviewVerdict } from "../client-space/validation.ts";
 import {
   ACTIVITY_ACTIONS,
@@ -156,23 +157,30 @@ export async function readSpec(tx: Tx, ids: Ids): Promise<Map<string, SpecFacts>
     select: {
       repoId: true,
       branch: true,
-      snapshot: { select: { id: true, status: true, commitSha: true, indexedAt: true } },
+      snapshot: {
+        select: { id: true, status: true, commitSha: true, batchId: true, indexedAt: true },
+      },
     },
   });
-  const snapshotOf = new Map<string, (typeof heads)[number]["snapshot"]>();
+  const snapshotOf = new Map<string, FactSnapshot>();
   for (const [projectId, repo] of carrier) {
     const own = heads.filter((head) => head.repoId === repo.id);
     const found =
       own.find((head) => head.branch === WORKING_BRANCH) ??
       own.find((head) => head.branch === repo.defaultBranch);
-    if (found) snapshotOf.set(projectId, found.snapshot);
+    if (found) {
+      snapshotOf.set(projectId, { ...found.snapshot, commitSha: revisionOf(found.snapshot) });
+    }
   }
   return specFacts(tx, snapshotOf);
 }
 
+/** Instantané de tête lu pour la carte : `commitSha` est sa révision (SHA, ou empreinte du lot s'il est provisoire). */
+type FactSnapshot = { id: string; status: string; commitSha: string; indexedAt: Date };
+
 async function specFacts(
   tx: Tx,
-  snapshotOf: Map<string, { id: string; status: string; commitSha: string; indexedAt: Date }>,
+  snapshotOf: Map<string, FactSnapshot>,
 ): Promise<Map<string, SpecFacts>> {
   const snapshotIds = [...snapshotOf.values()].map((snapshot) => snapshot.id);
   const features = await tx.specFeature.findMany({

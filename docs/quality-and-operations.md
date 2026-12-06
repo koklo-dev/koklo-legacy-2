@@ -670,6 +670,7 @@ TO DOCUMENT.
 | Variable | Read by | Meaning |
 |----------|---------|---------|
 | `SPEC_BATCH_WAIT_MS` | api | optional integer from 1 to 60000 (default 8000): how long `specBatch.submit` waits for the worker to settle the batch before answering 200 with the batch still `queued` or `committing`; the client then polls `specBatch.get`. A non-integer, zero, negative or larger value fails the start, naming the variable and never the value. The database is read every 150 ms and no transaction is held during the wait |
+| `SPEC_SETTLED_WAIT_MS` | api | optional integer from 1 to 120000 (default 60000, TK-143, B892): how long `review.submit` and `idea.freeze` wait for the open batches of the project (`queued`, `applied`, `committing`) to be committed before answering 409 `CONFLICT` / `write_in_progress` with nothing written. Same validation and same 150 ms database polling as `SPEC_BATCH_WAIT_MS` |
 | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` | api, worker | same all-or-nothing pair and same decoding as in the API (one shared function in `@koklo/github`); neither set means the worker starts without a provider and every `spec-write` batch ends `failed` with `PROVIDER_UNAVAILABLE` |
 | `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET` | api, worker | optional pair, only valid with the App (a client without `GITHUB_APP_ID` fails the start); not used by the commit path |
 

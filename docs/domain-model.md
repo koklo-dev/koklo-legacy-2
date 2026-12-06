@@ -402,6 +402,15 @@ previous state (data of the dropped tables is lost by design):
 All five are tenant models (`TENANT_MODELS`). The API layers (TK-54, TK-55) enforce the rules the database
 cannot express.
 
+### Deferred write of the spec (TK-143)
+
+`spec_snapshots` gains `commit_sha` nullable (a provisional snapshot has none), `pending`, `batch_id`,
+`parent_snapshot_id`, and `files` (path to blob SHA); `spec_blobs (repo_id, sha)` holds file contents. `spec_heads`
+has two pointers: `snapshot_id` (working head, team) and `committed_snapshot_id` (committed head, client).
+`write_batch_status` gains `applied` (not terminal). The revision of a snapshot is its commit SHA or, while
+provisional, `sha1("koklo-pending:" + batch_id)` (`revisionOf`). Several batches may share one `commit_sha`
+(grouped commit), so `spec_write_batches(commit_sha)` is a plain index, no longer unique.
+
 ### Tenant classification (TK-20)
 Every model carrying `organization_id` is classified in `packages/db/src/tenant-extension.ts`:
 `Project` is a tenant model (filtered by organization, see

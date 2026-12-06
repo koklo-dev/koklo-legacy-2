@@ -34,7 +34,7 @@ function writeStep(write: FeatureWrite): Step {
   const failedInBatch = write.phase === "failed" && write.failure?.source === "batch";
   if (failedInBatch) return step(label, "failed");
   if (write.phase === "tracking") {
-    return write.batch?.status === "committing"
+    return write.batch?.status === "committing" || write.batch?.status === "applied"
       ? step(
           label,
           "doing",

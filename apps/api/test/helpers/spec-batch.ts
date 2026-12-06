@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { revisionOf } from "@koklo/db";
 import type { TestDatabase } from "@koklo/db/testing";
 import type { GitProvider, RepoRef } from "@koklo/domain";
 import { CaptureMailSender, startWorker, type Worker } from "@koklo/worker";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
+import { vi } from "vitest";
 import { AppModule } from "../../src/app.module.ts";
 import type { AppConfig } from "../../src/config.ts";
 import { configFor, createSeededDatabase } from "./app.ts";
@@ -16,13 +18,14 @@ import { createWorld, send, type World } from "./tickets.ts";
  *  - `AppConfig.specBatchWaitMs?: number` (variable `SPEC_BATCH_WAIT_MS`, défaut 8000, sondage de la base) ;
  *  - `@koklo/worker` : `startWorker(config, { gitProvider, mailSender, logStream, specWrite })` ;
  *    `specWrite = { retryLimit, retryDelaySeconds }` règle les essais de la file `spec-write` ;
- *  - file pg-boss `spec-write` créée par le worker (`key_strict_fifo`), payload `{ batchId }`.
+ *  - file pg-boss `spec-apply` créée par le worker (`key_strict_fifo`), payload `{ batchId }`.
  * Le worker de production tourne ici pour de bon (pg-boss réel, base partagée avec l'API) ; seul le
  * fournisseur git est remplacé par le faux en mémoire, espionné et ralenti à l'écriture.
  */
 export const BRANCH = "cadrage";
 export const BOT = { name: "Koklo", email: "koklo-bot@users.noreply.invalid" } as const;
-export const SPEC_WRITE_QUEUE = "spec-write";
+/** File où l'API dépose les lots (TK-143 : appliqués en base par `spec-apply`, commités ensuite). */
+export const SPEC_WRITE_QUEUE = "spec-apply";
 
 /** Enveloppe du fournisseur : retarde `writeCommit` et mesure les écritures simultanées par branche. */
 export class WriteGate {
@@ -81,6 +84,10 @@ export interface SpecBench {
 export interface SpecBenchOptions {
   /** `SPEC_BATCH_WAIT_MS` de l'application (défaut du banc : 20 s, pour attendre les commits). */
   waitMs?: number;
+  /** Délai de regroupement du commit groupé, en secondes (défaut du banc : 0 ; TK-143). */
+  commitDelaySeconds?: number;
+  /** `SPEC_SETTLED_WAIT_MS` : attente des lots appliqués avant Valider, une version ou une revue client (B892). */
+  settledWaitMs?: number;
 }
 
 export async function createSpecBatchApp(
@@ -89,6 +96,7 @@ export async function createSpecBatchApp(
     clock: ManualClock;
     provider: GitProvider | null;
     waitMs?: number;
+    settledWaitMs?: number;
     logStream?: { write: (line: string) => void };
   },
 ): Promise<INestApplication> {
@@ -98,6 +106,7 @@ export async function createSpecBatchApp(
     ...configFor({ databaseUrl }),
     logLevel: options.logStream ? "info" : "silent",
     ...(options.waitMs === undefined ? {} : { specBatchWaitMs: options.waitMs }),
+    ...(options.settledWaitMs === undefined ? {} : { specSettledWaitMs: options.settledWaitMs }),
   } as AppConfig;
   const app = (
     await Test.createTestingModule({
@@ -118,6 +127,7 @@ function workerHandle(
   database: TestDatabase,
   provider: GitProvider,
   logStream: { write: (line: string) => void },
+  commitDelaySeconds = 0,
 ) {
   let worker: Worker | undefined;
   return {
@@ -140,6 +150,8 @@ function workerHandle(
           mailSender: new CaptureMailSender(),
           logStream,
           specWrite: { retryLimit: 1, retryDelaySeconds: 1 },
+          // TK-143 : commit groupé sans délai de regroupement au banc (les tests de rafale le règlent eux-mêmes).
+          specCommit: { delaySeconds: commitDelaySeconds, retryLimit: 1, retryDelaySeconds: 1 },
         },
       );
       // Le worker planifie `reconcile` (cron */10, heure réelle) : un tick en plein test ferait lister
@@ -162,12 +174,18 @@ async function openBench(options: SpecBenchOptions) {
   const gate = new WriteGate();
   const logs: string[] = [];
   const logStream = { write: (line: string) => void logs.push(line) };
-  const worker = workerHandle(database, gate.wrap(harness.provider), logStream);
+  const worker = workerHandle(
+    database,
+    gate.wrap(harness.provider),
+    logStream,
+    options.commitDelaySeconds,
+  );
   await worker.start();
   const app = await createSpecBatchApp(database.url, {
     clock,
     provider: harness.provider,
     waitMs: options.waitMs ?? 20_000,
+    ...(options.settledWaitMs === undefined ? {} : { settledWaitMs: options.settledWaitMs }),
     logStream,
   });
   const bench: SpecBench = {
@@ -216,13 +234,42 @@ export function installSpecBench(
 }
 
 /** Client des procédures specBatch.* du contrat 0.5.0 (HTTP réel). */
+const IN_FLIGHT = ["queued", "applied", "committing"];
+
+/**
+ * `submit` rend le lot dès qu'il est `applied` (TK-143, B888) : le commit suit. `submitCommitted` attend le lot final puis, s'il
+ * est en échec ou en conflit, rejoue la même requête (clé d'idempotence) pour obtenir l'erreur HTTP typée qu'un `submit`
+ * synchrone rendait avant TK-143.
+ */
 export function batchApi(app: INestApplication, actor: { cookie: string } | undefined) {
   const cookie = actor?.cookie;
+  const submit = (projectId: string, body: Record<string, unknown>) =>
+    send(app, cookie, "post", `/projects/${projectId}/spec/batches`, { projectId, ...body });
+  const get = (projectId: string, batchId: string) =>
+    send(app, cookie, "get", `/projects/${projectId}/spec/batches/${batchId}`);
   return {
-    submit: (projectId: string, body: Record<string, unknown>) =>
-      send(app, cookie, "post", `/projects/${projectId}/spec/batches`, { projectId, ...body }),
-    get: (projectId: string, batchId: string) =>
-      send(app, cookie, "get", `/projects/${projectId}/spec/batches/${batchId}`),
+    submit,
+    get,
+    submitCommitted: async (projectId: string, body: Record<string, unknown>) => {
+      const first = await submit(projectId, body);
+      const sent = first.body as { id?: string; status?: string };
+      if (first.status !== 200 || !sent.id || !IN_FLIGHT.includes(sent.status ?? "")) return first;
+      const final = await vi.waitFor(
+        async () => {
+          const current = await get(projectId, sent.id ?? "");
+          if (IN_FLIGHT.includes((current.body as { status: string }).status)) {
+            throw new Error("lot non commité");
+          }
+          return current;
+        },
+        { timeout: 60_000, interval: 100 },
+      );
+      const status = (final.body as { status: string }).status;
+      if (status === "failed" || status === "conflict") return submit(projectId, body);
+      // `skipped` n'est rendu que par `submit` (jamais par `get`) : il est repris de la première réponse.
+      const skipped = (first.body as { skipped?: unknown }).skipped;
+      return skipped === undefined ? final : { ...final, body: { ...final.body, skipped } };
+    },
   };
 }
 
@@ -333,6 +380,21 @@ export async function headOf(bench: SpecBench, scene: SpecScene, branch = BRANCH
   return (await read("koklo.project.yaml", branch)).ref;
 }
 
+/**
+ * Révision de la tête de TRAVAIL de la branche (TK-143) : celle que lit l'équipe, donc la base que doit porter un lot. Un
+ * lot appliqué mais pas encore commité l'a déjà déplacée ; `headOf` (tête git) ne bouge qu'au commit.
+ */
+export async function workingHeadOf(bench: SpecBench, scene: SpecScene, branch = BRANCH) {
+  const rows = await bench.database.query<{ commit_sha: string | null; batch_id: string | null }>(
+    `SELECT s.commit_sha, s.batch_id FROM spec_heads h JOIN spec_snapshots s ON s.id = h.snapshot_id
+      WHERE h.repo_id = $1 AND h.branch = $2`,
+    [scene.repoId, branch],
+  );
+  const row = rows[0];
+  if (row === undefined) throw new Error(`aucune tête de travail pour ${branch}`);
+  return revisionOf({ commitSha: row.commit_sha, batchId: row.batch_id });
+}
+
 export async function commitsOf(bench: SpecBench, scene: SpecScene, branch = BRANCH) {
   const auth = await bench.harness.authFor(scene.owner);
   return bench.harness.inner.listCommits({ auth, repo: scene.ref, ref: branch, limit: 50 });
@@ -406,7 +468,7 @@ export async function submitOk(
   over: Record<string, unknown> = {},
   role: "owner" | "dev" | "designer" | "admin" = "dev",
 ) {
-  const res = await batchApi(bench.app, scene.world.actors[role]).submit(
+  const res = await batchApi(bench.app, scene.world.actors[role]).submitCommitted(
     scene.projectId,
     batch(operations, { branch: BRANCH, ...over }),
   );
@@ -466,7 +528,7 @@ export async function commitDirect(
   return commit;
 }
 
-/** Jobs de la file `spec-write` (tous états) : un lot refusé ne doit en laisser aucun. */
+/** Jobs de la file `spec-apply` (tous états) : un lot refusé ne doit en laisser aucun. */
 export async function jobCount(database: TestDatabase): Promise<number> {
   const rows = await database.query<{ n: number }>(
     "SELECT count(*)::int AS n FROM pgboss.job WHERE name = $1",

@@ -45,7 +45,7 @@ export {
   versionsOf,
 } from "./dossier-sources.ts";
 export { SEARCH_LIMIT, type SearchTarget, searchIds, tsqueryOf } from "./full-text.ts";
-export type { Prisma } from "./generated/client.ts";
+export { Prisma } from "./generated/client.ts";
 export { latestMigration, type RollbackPorts, rollbackLatest } from "./rollback.ts";
 export { SEED_IDS, seed } from "./seed.ts";
 export {
@@ -68,6 +68,7 @@ export {
   tableRelationTotal,
   tableZoneFacets,
 } from "./spec-entity-queries.ts";
+export { provisionalRevision, type RevisionSource, revisionOf } from "./spec-revision.ts";
 export {
   currentOrganizationId,
   MissingOrganizationContextError,

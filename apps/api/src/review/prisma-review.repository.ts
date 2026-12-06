@@ -195,7 +195,7 @@ export class PrismaReviewRepository implements ReviewRepository {
         select: SELECT,
       });
       const page = pageOfItems(rows, query.limit, (row) => row.createdAt, recordOf);
-      const found = await this.resolver.resolve(tx, scope, {});
+      const found = await this.resolver.resolve(tx, scope, {}, "committed");
       const usable = found && found.snapshot.status !== "failed" ? found : null;
       const entities = usable ? await entityHashesOf(tx, usable.snapshot.id) : [];
       return {
@@ -311,7 +311,7 @@ export class PrismaReviewRepository implements ReviewRepository {
 
   /** Tête lisible ; rien d'indexé ou indexation en échec : l'espace n'est pas prêt (aucun détail). */
   private async head(tx: Tx, scope: ProjectScope) {
-    const found = await this.resolver.resolve(tx, scope, {});
+    const found = await this.resolver.resolve(tx, scope, {}, "committed");
     if (!found || found.snapshot.status === "failed") throw spaceNotReady();
     return found;
   }

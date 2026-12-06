@@ -1,4 +1,5 @@
 import { type PrismaClient, type TenantClient, withOrganization } from "@koklo/db";
+import { headUpdate } from "./index-writer.ts";
 import type { Target } from "./types.ts";
 
 /** Installation telle que lue en base (colonnes utiles seulement). */
@@ -70,25 +71,34 @@ export class TargetStore {
     status: "building" | "ready" | "failed";
     /** Les entités génériques (`spec_entities`) du snapshot sont écrites (TK-100) ; faux = à réindexer. */
     entitiesIndexed: boolean;
+    /** L'arbre (`files`) du snapshot est écrit (TK-143) ; faux = ancien snapshot, à compléter une fois. */
+    treeIndexed: boolean;
   } | null> {
-    const row = await this.raw.specSnapshot.findUnique({
-      where: { repoId_commitSha: { repoId, commitSha } },
-      select: { id: true, status: true, entitiesIndexedAt: true },
+    const row = await this.raw.specSnapshot.findFirst({
+      where: { repoId, commitSha },
+      select: { id: true, status: true, entitiesIndexedAt: true, files: true },
     });
     return (
-      row && { id: row.id, status: row.status, entitiesIndexed: row.entitiesIndexedAt !== null }
+      row && {
+        id: row.id,
+        status: row.status,
+        entitiesIndexed: row.entitiesIndexedAt !== null,
+        treeIndexed: row.files !== null,
+      }
     );
   }
 
-  /** Pointe la branche vers un snapshot déjà indexé (rafale, rejeu, force-push en arrière). */
+  /** Pointe la branche vers un snapshot déjà indexé (rafale, rejeu, force-push en arrière) ; la tête de travail ne recule pas sous des lots appliqués. */
   async moveHead(target: Target, branch: string, snapshotId: string): Promise<void> {
     const { organizationId } = target.installation;
     const repoId = target.repo.id;
     await withOrganization(organizationId, () =>
-      this.client.specHead.upsert({
-        where: { repoId_branch: { repoId, branch } },
-        create: { organizationId, repoId, branch, snapshotId },
-        update: { snapshotId },
+      this.client.$transaction(async (tx) => {
+        await tx.specHead.upsert({
+          where: { repoId_branch: { repoId, branch } },
+          create: { organizationId, repoId, branch, snapshotId, committedSnapshotId: snapshotId },
+          update: await headUpdate(tx, { repoId, branch }, snapshotId),
+        });
       }),
     );
   }

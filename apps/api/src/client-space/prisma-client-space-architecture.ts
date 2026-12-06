@@ -29,7 +29,7 @@ export class PrismaClientSpaceArchitecture implements ClientSpaceArchitectureRep
 
   read(scope: ProjectScope, max: number): Promise<ClientArchitectureRead | null> {
     return this.transactions.run(scope, async (tx) => {
-      const found = await this.resolver.resolve(tx, scope, {});
+      const found = await this.resolver.resolve(tx, scope, {}, "committed");
       const snapshot = found?.snapshot;
       if (!snapshot || snapshot.status === "failed" || snapshot.entitiesIndexedAt === null) {
         return null;

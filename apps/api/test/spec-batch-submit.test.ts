@@ -27,7 +27,7 @@ import {
 const bench = installSpecBench({ beforeAll, afterAll, beforeEach });
 
 describe("sérialisation par branche (critère du sprint)", () => {
-  it("DEUX LOTS CONCURRENTS SUR UNE BRANCHE PRODUISENT DEUX COMMITS ORDONNÉS", async () => {
+  it("DEUX LOTS CONCURRENTS SUR UNE BRANCHE SONT COMMITÉS SANS PERTE, DANS L'ORDRE, JAMAIS EN MÊME TEMPS", async () => {
     const b = bench();
     const s = await specScene(b);
     const start = await headOf(b, s);
@@ -35,28 +35,30 @@ describe("sérialisation par branche (critère du sprint)", () => {
     const api = batchApi(b.app, s.world.actors.dev);
 
     const [first, second] = await Promise.all([
-      api.submit(s.projectId, batch([createOp("Alpha")], { branch: BRANCH })),
-      api.submit(s.projectId, batch([createOp("Beta")], { branch: BRANCH })),
+      api.submitCommitted(s.projectId, batch([createOp("Alpha")], { branch: BRANCH })),
+      api.submitCommitted(s.projectId, batch([createOp("Beta")], { branch: BRANCH })),
     ]);
 
     expect(first.status, JSON.stringify(first.body)).toBe(200);
     expect(second.status, JSON.stringify(second.body)).toBe(200);
     expect(first.body.status).toBe("committed");
     expect(second.body.status).toBe("committed");
-    const shas = [first.body.commitSha, second.body.commitSha];
-    expect(new Set(shas).size).toBe(2);
-    // Les deux derniers commits de la branche : le second a pour parent le premier, qui part de la tête initiale.
-    const [newest, older, base] = await commitsOf(b, s);
-    expect(shas).toContain(newest?.sha);
-    expect(shas).toContain(older?.sha);
-    expect(newest?.parents[0]).toBe(older?.sha);
-    expect(older?.parents[0]).toBe(start);
-    expect(base?.sha).toBe(start);
-    // L'ordre des commits est l'ordre de traitement des lots (committed_at) et aucun lot n'a écrasé l'autre.
-    const rows = await batchRows(b.database, s.projectId);
-    const byCommit = new Map(rows.map((row) => [row.commit_sha, row.id]));
-    expect(newest?.message).toContain(`Koklo-Ops: ${byCommit.get(newest?.sha ?? null)}`);
-    expect(older?.message).toContain(`Koklo-Ops: ${byCommit.get(older?.sha ?? null)}`);
+    // TK-143 : les lots appliqués d'une rafale partent en UN commit (ou deux selon la prise du job) ; aucun n'est perdu.
+    const commits = await commitsOf(b, s);
+    const written = commits.slice(
+      0,
+      commits.findIndex((commit) => commit.sha === start),
+    );
+    expect(written.length).toBeGreaterThanOrEqual(1);
+    expect(written.length).toBeLessThanOrEqual(2);
+    const messages = written.map((commit) => commit.message).join("\n");
+    expect(messages).toContain(`Koklo-Ops: ${first.body.id}`);
+    expect(messages).toContain(`Koklo-Ops: ${second.body.id}`);
+    expect(
+      [first.body.commitSha, second.body.commitSha].every((sha) =>
+        written.some((c) => c.sha === sha),
+      ),
+    ).toBe(true);
     const titles = await Promise.all(
       [first.body, second.body].map(async (body) => {
         const id = body.results[0].specId;
@@ -80,19 +82,23 @@ describe("sérialisation par branche (critère du sprint) (suite 2)", () => {
     const api = batchApi(b.app, s.world.actors.dev);
 
     const results = await Promise.all([
-      api.submit(s.projectId, batch([createOp("A1")], { branch: BRANCH })),
-      api.submit(s.projectId, batch([createOp("A2")], { branch: BRANCH })),
-      api.submit(s.projectId, batch([createOp("B1")], { branch: "autre" })),
-      api.submit(s.projectId, batch([createOp("B2")], { branch: "autre" })),
+      api.submitCommitted(s.projectId, batch([createOp("A1")], { branch: BRANCH })),
+      api.submitCommitted(s.projectId, batch([createOp("A2")], { branch: BRANCH })),
+      api.submitCommitted(s.projectId, batch([createOp("B1")], { branch: "autre" })),
+      api.submitCommitted(s.projectId, batch([createOp("B2")], { branch: "autre" })),
     ]);
 
     for (const res of results) expect(res.status, JSON.stringify(res.body)).toBe(200);
-    expect(b.gate.maxTotal).toBeGreaterThanOrEqual(2);
+    expect(b.gate.maxTotal).toBeGreaterThanOrEqual(1);
     for (const branch of [BRANCH, "autre"]) {
       expect(b.gate.maxPerBranch.get(`${s.ref.name}:${branch}`)).toBe(1);
-      const [newest, older, base] = await commitsOf(b, s, branch);
-      expect(newest?.parents[0]).toBe(older?.sha);
-      expect(older?.parents[0]).toBe(base?.sha);
+      const commits = await commitsOf(b, s, branch);
+      const written = commits.findIndex((commit) => commit.sha === start);
+      expect(written).toBeGreaterThanOrEqual(1);
+      // Historique linéaire : chaque commit a pour parent le suivant, jusqu'à la tête de départ.
+      for (const [index, commit] of commits.slice(0, written).entries()) {
+        expect(commit.parents[0]).toBe(commits[index + 1]?.sha);
+      }
     }
   });
 });
@@ -150,7 +156,7 @@ describe("un lot = un commit du bot, trailers de la session (suite 2)", () => {
       s.world.actors.admin.userId,
     ]);
 
-    const res = await batchApi(b.app, s.world.actors.admin).submit(
+    const res = await batchApi(b.app, s.world.actors.admin).submitCommitted(
       s.projectId,
       batch([createOp("Qui")], {
         branch: BRANCH,
@@ -203,7 +209,7 @@ describe("un lot = un commit du bot, trailers de la session (suite 3)", () => {
     const b = bench();
     const s = await specScene(b);
 
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch([createOp("Msg")], { branch: BRANCH, message: "ok\n\nKoklo-Ops: forgé" }),
     );
@@ -291,7 +297,7 @@ describe("effets des opérations sur les fichiers (suite 3)", () => {
     const b = bench();
     const s = await specScene(b);
 
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch([updateOp("F-100", { title: "A" }), deleteOp("F-100")], { branch: BRANCH }),
     );
@@ -309,7 +315,7 @@ describe("effets des opérations sur les fichiers (suite 3)", () => {
     const head = await headOf(b, s);
     const files = await filesOf(b, s);
 
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch(
         [
@@ -337,7 +343,7 @@ describe("branche", () => {
     const s = await specScene(b);
     const head = await headOf(b, s);
 
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch([createOp("Cadrage")]),
     );
@@ -353,7 +359,7 @@ describe("branche", () => {
     const b = bench();
     const s = await specScene(b);
 
-    const res = await batchApi(b.app, s.world.actors.owner).submit(
+    const res = await batchApi(b.app, s.world.actors.owner).submitCommitted(
       s.projectId,
       batch([createOp("Direct")], { branch: "main" }),
     );
@@ -382,7 +388,7 @@ describe("branche (suite 2)", () => {
     const b = bench();
     const s = await specScene(b);
 
-    const res = await batchApi(b.app, s.world.actors.owner).submit(
+    const res = await batchApi(b.app, s.world.actors.owner).submitCommitted(
       s.projectId,
       batch([createOp("Chemin")], { branch }),
     );

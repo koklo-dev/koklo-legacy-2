@@ -1,5 +1,6 @@
 import type { Revision } from "../spec-read/spec-read.repository.ts";
 import type { ProjectScope } from "../tracker/scope.ts";
+import type { IndexedTree } from "./committed-file.ts";
 
 export const SPEC_DATA_REPOSITORY = Symbol("SPEC_DATA_REPOSITORY");
 
@@ -39,6 +40,8 @@ export interface GitSource {
   repoName: string;
   owner: { kind: "organization" | "user"; login: string };
   installation: { id: string; externalId: string; active: boolean };
+  /** Arbre et blobs indexés de l'instantané (TK-143) : lus avant git. */
+  index: IndexedTree;
 }
 
 /** Ce qu'il faut pour générer le modèle Mermaid et lire `data/_layout.yaml` dans git. */

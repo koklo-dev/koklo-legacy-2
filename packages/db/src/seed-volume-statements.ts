@@ -104,9 +104,10 @@ function repositoryStatements(target: VolumeTarget): SeedStatement[] {
     `INSERT INTO spec_snapshots (id, organization_id, repo_id, commit_sha, status, indexed_at, created_at, updated_at)
      VALUES (${own("snapshot")}, $2, ${own("repo")}, substr(md5($1::text || ':sha1') || md5($1::text || ':sha2'), 1, 40), 'ready', ${at}, ${at}, ${at})
      ON CONFLICT (id) DO UPDATE SET status = 'ready'`,
-    `INSERT INTO spec_heads (organization_id, repo_id, branch, snapshot_id, created_at, updated_at)
-     VALUES ($2, ${own("repo")}, 'main', ${own("snapshot")}, ${at}, ${at})
-     ON CONFLICT (repo_id, branch) DO UPDATE SET snapshot_id = EXCLUDED.snapshot_id`,
+    `INSERT INTO spec_heads (organization_id, repo_id, branch, snapshot_id, committed_snapshot_id, created_at, updated_at)
+     VALUES ($2, ${own("repo")}, 'main', ${own("snapshot")}, ${own("snapshot")}, ${at}, ${at})
+     ON CONFLICT (repo_id, branch) DO UPDATE SET snapshot_id = EXCLUDED.snapshot_id,
+       committed_snapshot_id = EXCLUDED.committed_snapshot_id`,
   ];
   return sql.map((statement) => statementOf(statement, target));
 }
@@ -251,6 +252,27 @@ function entityStatements(profile: VolumeProfile, target: VolumeTarget): SeedSta
     `UPDATE spec_snapshots SET entities_indexed_at = ${at} WHERE id = ${own("snapshot")} AND organization_id = $2`,
   ];
   return sql.map((statement) => statementOf(statement, target));
+}
+
+/**
+ * Arbre de l'instantané (TK-143, B894), posé en dernier : `{ chemin : sha }` de tous les fichiers du jeu (fonctionnalités,
+ * tables, points d'accès, entités indexées). Le sha est déterministe (40 hexadécimaux dérivés du chemin) ; aucun contenu n'est écrit
+ * dans `spec_blobs` : le jeu ne porte que des titres, ses lectures de fichier retombent sur le fournisseur.
+ */
+function treeStatements(target: VolumeTarget): SeedStatement[] {
+  return [statementOf(treeSql(), target)];
+}
+
+function treeSql(): string {
+  return `UPDATE spec_snapshots SET files = (
+       SELECT jsonb_object_agg(path, substr(md5(path) || md5(path || ':blob'), 1, 40))
+         FROM (
+           SELECT file_path AS path FROM spec_features WHERE snapshot_id = ${own("snapshot")}
+           UNION SELECT file_path FROM spec_tables WHERE snapshot_id = ${own("snapshot")}
+           UNION SELECT file_path FROM spec_endpoints WHERE snapshot_id = ${own("snapshot")}
+           UNION SELECT path FROM spec_entities WHERE snapshot_id = ${own("snapshot")} AND path IS NOT NULL
+         ) AS paths
+     ) WHERE id = ${own("snapshot")} AND organization_id = $2`;
 }
 
 /** Titre connu des tests de recherche des règles : le seul à contenir « tardive », au rang 250 (page 11 de 24 sur `large`). */
@@ -438,5 +460,6 @@ export function buildVolumeStatements(
     ...trackerStatements(profile, target),
     ...proposalStatements(profile, target),
     ...architectureProposalStatements(profile, target),
+    ...treeStatements(target),
   ];
 }

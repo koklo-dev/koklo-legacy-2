@@ -36,9 +36,9 @@ const ROUTES = [
 ] as const;
 
 describe("TK-117 surface", () => {
-  it("version 3.20.0 (additif : mineure)", async () => {
-    expect(CONTRACT_VERSION).toBe("3.20.0");
-    expect((await doc()).info.version).toBe("3.20.0");
+  it("version 3.21.0 (additif : mineure)", async () => {
+    expect(CONTRACT_VERSION).toBe("3.21.0");
+    expect((await doc()).info.version).toBe("3.21.0");
   });
 
   it.each(ROUTES)("%s : %s %s, 401, 403 et 404", async (name, method, path) => {

@@ -50,7 +50,7 @@ describe("baseSha", () => {
     expect(await headOf(b, s)).toBe(body.commitSha);
   });
 
-  it("périmé : SPEC_BATCH_CONFLICT stale_base avec le batchId, lot conflict, aucun commit", async () => {
+  it("périmé (par un autre auteur, B890) : SPEC_BATCH_CONFLICT stale_base avec le batchId, lot conflict, aucun commit", async () => {
     const b = bench();
     const s = await specScene(b);
     const stale = await headOf(b, s);
@@ -58,7 +58,7 @@ describe("baseSha", () => {
     const head = await headOf(b, s);
     const commits = (await commitsOf(b, s)).length;
 
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.admin).submitCommitted(
       s.projectId,
       batch([createOp("Périmé")], { branch: BRANCH, baseSha: stale }),
     );
@@ -87,7 +87,7 @@ describe("écriture concurrente avec l'état réel de la branche", () => {
     const s = await specScene(b);
     const head = await headOf(b, s);
 
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch([updateOp("F-999", { title: "Fantôme" })], { branch: BRANCH }),
     );
@@ -106,7 +106,7 @@ describe("écriture concurrente avec l'état réel de la branche", () => {
     await commitDirect(b, s, [{ path: "features/F-200-dossier/note.md", content: "# note\n" }]);
 
     for (const specId of ["F-999", "F-200"]) {
-      const res = await batchApi(b.app, s.world.actors.dev).submit(
+      const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
         s.projectId,
         batch([deleteOp(specId)], { branch: BRANCH }),
       );
@@ -127,7 +127,7 @@ describe("écriture concurrente avec l'état réel de la branche (suite 2)", () 
     ]);
     const head = await headOf(b, s);
 
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch([createOp("Collision")], { branch: BRANCH }),
     );
@@ -145,7 +145,7 @@ describe("SPEC_INVALID : seules les erreurs nouvelles bloquent", () => {
     const s = await specScene(b);
     const head = await headOf(b, s);
 
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch([createOp("Pendante", { tables: ["T-fantome"] })], { branch: BRANCH }),
     );
@@ -177,7 +177,7 @@ describe("SPEC_INVALID : seules les erreurs nouvelles bloquent (suite 2)", () =>
     const clean = await submitOk(b, s, [createOp("Propre")]);
     expect(clean.status).toBe("committed");
 
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch([createOp("Nouvelle faute", { tables: ["T-nouvelle-erreur"] })], { branch: BRANCH }),
     );
@@ -195,7 +195,7 @@ describe("SPEC_INVALID : seules les erreurs nouvelles bloquent (suite 2)", () =>
     const s = await specScene(b);
     const tables = Array.from({ length: 120 }, (_, i) => `T-fantome-${i}`);
 
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch([createOp("Beaucoup", { tables })], { branch: BRANCH }),
     );
@@ -221,7 +221,7 @@ describe("SPEC_INVALID : seules les erreurs nouvelles bloquent (suite 3)", () =>
     ]);
     const head = await headOf(b, s);
 
-    const res = await batchApi(b.app, s.world.actors.dev).submit(
+    const res = await batchApi(b.app, s.world.actors.dev).submitCommitted(
       s.projectId,
       batch([updateOp("F-101", { criteria: [criterion("Autre titre")] })], { branch: BRANCH }),
     );

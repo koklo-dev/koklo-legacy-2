@@ -39,6 +39,8 @@ describe("spec.head : forme et comptes", () => {
     expect(res.body).toEqual({
       branch: "cadrage",
       commitSha: sha,
+      pending: false,
+      committedSha: sha,
       status: "ready",
       errorCode: null,
       indexedAt: "2026-10-31T10:00:00.000Z",

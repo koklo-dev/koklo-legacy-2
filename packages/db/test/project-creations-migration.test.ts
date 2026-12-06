@@ -65,7 +65,7 @@ describe("TK-93 migration project_creations : dossier et contenu", () => {
 
   it("expectedTables contient la table (64 au total)", () => {
     expect(expectedTables).toContain(TABLE);
-    expect(expectedTables).toHaveLength(64);
+    expect(expectedTables).toHaveLength(65);
   });
 
   it("le modèle ProjectCreation est un modèle d'organisation", () => {
