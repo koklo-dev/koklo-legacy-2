@@ -68,6 +68,7 @@ describe("configuration (C3.3)", () => {
       "PORT",
       "SENTRY_DSN",
       "SPEC_BATCH_WAIT_MS",
+      "SPEC_SETTLED_WAIT_MS",
     ]);
   });
 

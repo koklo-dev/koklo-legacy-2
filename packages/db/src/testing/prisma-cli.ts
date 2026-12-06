@@ -104,6 +104,8 @@ export const compositeKeyTables: readonly string[] = [
   "ai_usage_models",
   "ai_usage_monthly",
   "idea_ai_locks",
+  // TK-143 : contenu adressé par (repo_id, sha) de blob git, immuable (pas de updated_at).
+  "spec_blobs",
 ];
 
 /**

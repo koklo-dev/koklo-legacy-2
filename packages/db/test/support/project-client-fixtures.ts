@@ -32,6 +32,8 @@ export const SPEC_DEFERRED_WRITE_TABLES = ["spec_blobs"] as const;
 export const SPEC_DEFERRED_WRITE_INDEXES = [
   "spec_snapshots_parent_snapshot_id_idx",
   "spec_heads_committed_snapshot_id_idx",
+  // B900 : un commit groupé porte plusieurs lots, l'unicité (repo_id, commit_sha) devient un index simple.
+  "spec_write_batches_commit_sha_idx",
 ] as const;
 export const INCIDENT_CONTACT_MODELS = ["ProjectIncidentContact"] as const;
 

@@ -364,7 +364,7 @@ describe("TK-41 C7 lots de commits du bot", () => {
     expect(await sqlState(() => insertBatch(db, scope, repo, { status: "done" }))).toBe(BAD_ENUM);
   });
 
-  it("UNIQUE(repo_id, commit_sha) partiel : deux lots sans SHA coexistent, deux avec le même SHA non", async () => {
+  it("(repo_id, commit_sha) : plusieurs lots partagent le SHA d'un commit groupé (B900, TK-143)", async () => {
     const r = await insertRepo(db, scope, await insertInstallation(db, scope), { role: "back" });
     await insertBatch(db, scope, r);
     await insertBatch(db, scope, r);
@@ -377,7 +377,7 @@ describe("TK-41 C7 lots de commits du bot", () => {
     };
     await insertBatch(db, scope, r, committed);
 
-    expect(await sqlState(() => insertBatch(db, scope, r, committed))).toBe(UNIQUE);
+    expect(await sqlState(() => insertBatch(db, scope, r, committed))).toBeUndefined();
   });
 });
 
@@ -443,10 +443,7 @@ describe("TK-41 C11 index partiels et CHECK présents dans le catalogue", () => 
 
     expect(has("project_repos", /UNIQUE INDEX .*\(project_id\) WHERE/)).toBe(true);
     expect(
-      has(
-        "spec_write_batches",
-        /UNIQUE INDEX .*\(repo_id, commit_sha\) WHERE .*commit_sha IS NOT NULL/,
-      ),
+      has("spec_write_batches", /INDEX .*\(repo_id, commit_sha\) WHERE .*commit_sha IS NOT NULL/),
     ).toBe(true);
     expect(has("spec_write_batches", /\(repo_id, branch, enqueued_at\) WHERE/)).toBe(true);
     expect(has("webhook_deliveries", /\(status, received_at\) WHERE/)).toBe(true);
