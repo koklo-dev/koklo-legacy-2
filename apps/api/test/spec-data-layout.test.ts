@@ -8,7 +8,7 @@ import {
   installSpecBench,
   operationRows,
   specScene,
-  untilCommitted,
+  untilProjectSettled,
 } from "./helpers/spec-batch.ts";
 import { entity, readScene, type SpecReadScene, seedIndex } from "./helpers/spec-read.ts";
 import { send } from "./helpers/tickets.ts";
@@ -57,7 +57,7 @@ const saveAs = (
     "post",
     layoutPath(s.projectId),
     saveBody(s.projectId, over),
-  ).then((res) => untilCommitted(b.app, s.world.actors[role], s.projectId, res));
+  ).then((res) => untilProjectSettled(b.database, s.projectId, res));
 
 /** Commit `files` sur `cadrage` puis fait pointer l'instantané indexé dessus (le service lit git au SHA indexé). */
 async function commitAtHead(

@@ -83,7 +83,11 @@ describe("TK-41 C3 parité des enums avec @koklo/domain : valeurs de project_rep
       ["webhook_deliveries", "provider", ["github"]],
       ["provider_installations", "status", ["active", "deleted", "suspended"]],
       ["spec_snapshots", "status", ["building", "failed", "ready"]],
-      ["spec_write_batches", "status", ["committed", "committing", "conflict", "failed", "queued"]],
+      [
+        "spec_write_batches",
+        "status",
+        ["applied", "committed", "committing", "conflict", "failed", "queued"],
+      ],
       [
         "webhook_deliveries",
         "status",

@@ -466,6 +466,27 @@ export function batchRows(database: TestDatabase, projectId: string): Promise<Ba
   );
 }
 
+/**
+ * Réponse d'une procédure qui ne rend que `commitSha` (mise en page des diagrammes) : depuis TK-143 elle rend la main dès
+ * l'application, sans SHA. Attend que les lots du projet soient réglés et rend le SHA du dernier lot.
+ */
+export async function untilProjectSettled<T extends { status: number; body: unknown }>(
+  database: TestDatabase,
+  projectId: string,
+  res: T,
+): Promise<T> {
+  if (res.status !== 200) return res;
+  const rows = await vi.waitFor(
+    async () => {
+      const current = await batchRows(database, projectId);
+      if (current.some((row) => IN_FLIGHT.includes(row.status))) throw new Error("lot non commité");
+      return current;
+    },
+    { timeout: 60_000, interval: 100 },
+  );
+  return { ...res, body: { ...(res.body as object), commitSha: rows.at(-1)?.commit_sha ?? null } };
+}
+
 export function operationRows(database: TestDatabase, batchId: string) {
   return database.query<{
     position: number;
