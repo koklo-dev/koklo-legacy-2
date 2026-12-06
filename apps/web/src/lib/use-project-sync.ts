@@ -100,6 +100,10 @@ export function useProjectSync(projectId: string) {
     ...orpc.spec.head.queryOptions({ input: { projectId } }),
     // Un identifiant qui n'est pas un projet n'appelle rien (écran « Projet introuvable »).
     enabled: UUID.test(projectId),
+    // Observateur de plus de la même requête : il ne relit pas à son montage ni au retour sur l'onglet (l'écran
+    // propriétaire de `spec.head` règle ses relectures), seulement pendant qu'un lot attend son commit.
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
     refetchIntervalInBackground: false,
     refetchInterval: (query) => (query.state.data?.pending ? SYNC_POLL_MS : false),
   });

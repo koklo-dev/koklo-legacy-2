@@ -37,7 +37,9 @@ function Banner({ projectId }: { projectId: string }) {
       <p className="font-semibold">{failureTitle(failed.length)}</p>
       <ul className="mt-1 list-disc pl-5 break-words">
         {failed.map((lot) => (
-          <li key={lot.batchId}>{`${lot.specId ? `${lot.specId} ` : ""}« ${lot.title} » : ${lot.reason}`}</li>
+          <li
+            key={lot.batchId}
+          >{`${lot.specId ? `${lot.specId} ` : ""}« ${lot.title} » : ${lot.reason}`}</li>
         ))}
       </ul>
       <p className="mt-1">Les valeurs ont été retirées de la spec.</p>

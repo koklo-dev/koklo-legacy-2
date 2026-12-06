@@ -64,6 +64,7 @@ export function useIdeaFreeze(
     batchId: batch?.id ?? null,
     active: state.kind === "freezing" && batch !== null,
     eager: false,
+    untilCommitted: true,
     onBatch: (tracked) => {
       if (tracked.status === "committed") {
         key.current = null;
