@@ -30,7 +30,7 @@ covers_commit: c2322e2c
 
    ![Menaces et fiche d'une menace à traiter, thème clair](../../../design/screens/captures/S-spec-security/list-fiche-light.png)
 
-5. Onglet **Données sensibles** : sur une ligne ambre, cliquez **Décider**, saisissez la **Conservation** (une durée, et à partir de quand), puis enregistrez. L'agent peut suggérer une durée : elle n'est jamais retenue sans votre saisie. **Classer une donnée** ajoute une entrée ; **Registre RGPD** télécharge le registre, à faire relire par un juriste.
+5. Onglet **Données sensibles** : sur une ligne ambre, cliquez **Décider**, saisissez la **Conservation** (une durée, et à partir de quand), puis enregistrez. Les données proposées par l'agent arrivent avec une durée par défaut, tirée des durées de référence du RGPD (par exemple « 3 ans après le dernier rendez-vous ») : relisez-la en relecture et corrigez-la avec **Modifier** si elle ne vous convient pas. **Classer une donnée** ajoute une entrée ; **Registre RGPD** télécharge le registre, à faire relire par un juriste.
 
    ![Données sensibles, thème clair](../../../design/screens/captures/S-spec-security/list-data-light.png)
 
