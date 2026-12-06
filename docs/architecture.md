@@ -1742,7 +1742,8 @@ Architecture decisions live in [decisions/](decisions/) as ADRs. Recorded ones a
 [0014](adr/0014-agent-runtime.md) (remplacée par 0023 : exécution d'agents par Koklo, retirée),
 [0015](adr/0015-anthropic-llm-adapter.md) (proposed: Anthropic adapter with direct `fetch`, no SDK; its use in the API, TK-54b),
 [0016](adr/0016-client-access-by-project.md) (proposed: client access by project, central fail-closed scoping),
-[0023](adr/0023-agents-sur-les-postes.md) (accepted: code agents run on members' machines, none in Koklo).
+[0023](adr/0023-agents-sur-les-postes.md) (accepted: code agents run on members' machines, none in Koklo),
+[0024](adr/0024-ecriture-differee-de-la-spec.md) (accepted: spec writes applied to the index first, committed to git in the background, TK-143/TK-144).
 TK-20 (multi-tenant extension) is described in [Multi-tenant isolation](#multi-tenant-isolation-tk-20); no new framework, so no ADR.
 
 ## Project creation queue (TK-93)
