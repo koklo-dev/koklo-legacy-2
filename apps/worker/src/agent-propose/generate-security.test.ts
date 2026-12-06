@@ -113,9 +113,12 @@ describe("génération de la Sécurité", () => {
     expect(ai.schemas.join("")).not.toContain("specId");
   });
 
-  it("consignes constantes, données en blocs, jamais de conservation ni de fournisseur", async () => {
+  it("consignes constantes, données en blocs, conservation par défaut, jamais de fournisseur", async () => {
     const { ai } = await launch("classify");
     const prompt = ai.calls[0]?.prompt ?? "";
+    expect(prompt).toContain("Always fill retention");
+    expect(prompt).toContain("GDPR storage limitation");
+    expect(ai.schemas.join("")).toContain("retention");
     expect(prompt).toContain("clientes.telephone");
     expect(prompt).toContain("Regarde surtout le back-office.");
     expect(prompt).toContain("never");

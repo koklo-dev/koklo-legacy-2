@@ -193,7 +193,7 @@ export const threatPrefillOutputSchema = z
   })
   .strict();
 
-/** Préremplissage de la feuille « Donnée » (TK-117) : jamais de conservation, seulement une suggestion (A7). */
+/** Préremplissage de la feuille « Donnée » (TK-117) : `retentionSuggestion` préremplit la conservation (B887). */
 export const sensitivePrefillOutputSchema = z
   .object({
     field: z.string().regex(PATTERNS.dataField).optional(),

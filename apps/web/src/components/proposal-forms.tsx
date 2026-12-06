@@ -16,6 +16,7 @@ import {
   str,
   strings,
 } from "../lib/proposal-content-merge.ts";
+import { retentionOf } from "../lib/proposal-security.ts";
 import type { ProposalOutput } from "../lib/proposal-types.ts";
 import { sensitiveValuesOf, threatValuesOf } from "../lib/security-operations.ts";
 import { tableValuesOf } from "../lib/table-operations.ts";
@@ -306,9 +307,17 @@ const sensitive: Builder = ({ content }) =>
       ...content,
       fields: strings(content.fields),
       access: strings(content.access),
+      retention: retentionOf(content),
     }),
-    keys: ["data", "fields", "category", "access", "protection", "retentionSuggestion"],
-    hidden: ["retention"],
+    keys: [
+      "data",
+      "fields",
+      "category",
+      "access",
+      "protection",
+      "retention",
+      "retentionSuggestion",
+    ],
   });
 
 const BUILDERS: Record<string, Builder> = {

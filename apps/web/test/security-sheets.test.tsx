@@ -79,7 +79,7 @@ describe("feuilles Menace et Donnée", () => {
     );
   });
 
-  it("donnée préremplie : la conservation reste vide, la suggestion est une aide (A7)", async () => {
+  it("donnée préremplie : la conservation reçoit la durée par défaut de l'agent (B887)", async () => {
     serveSecurity("owner");
     procedures.aiPrefillItem.mockResolvedValue({
       type: "sensitive",
@@ -100,10 +100,10 @@ describe("feuilles Menace et Donnée", () => {
     );
     await user.click(within(sheet).getByRole("button", { name: "Préremplir" }));
     expect(await within(sheet).findByDisplayValue("reservations.photo")).toBeVisible();
-    expect(within(sheet).getByRole("textbox", { name: /^Conservation/ })).toHaveValue("");
-    expect(
-      within(sheet).getByText("Proposée par l'agent : 6 mois après le rendez-vous"),
-    ).toBeVisible();
+    expect(within(sheet).getByRole("textbox", { name: /^Conservation/ })).toHaveValue(
+      "6 mois après le rendez-vous",
+    );
+    expect(within(sheet).queryByText(/^Proposée par l'agent/)).toBeNull();
     expect(procedures.aiPrefillItem.mock.calls[0]?.[0]).toMatchObject({ type: "sensitive" });
   });
 

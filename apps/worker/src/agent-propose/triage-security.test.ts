@@ -4,7 +4,8 @@ import type { SecurityRefs } from "./triage-security.ts";
 
 /**
  * TK-117 lot B (cas 4, 6, B806, modèle de menace 5 à 7) : tri des propositions de la Sécurité. Références inconnues,
- * champ inconnu, conservation, identifiant dans le résumé, octroi de droit et secret écartés ; `specId` posé par le code.
+ * champ inconnu (dont `conservation`), identifiant dans le résumé, octroi de droit et secret écartés ; `specId` posé
+ * par le code. La conservation par défaut (`retention`) est gardée (TK-117b, B887).
  */
 const refs = (): SecurityRefs => ({
   surfaces: new Set(["F-001", "F-002", "api"]),
@@ -80,20 +81,21 @@ describe("tri de la Sécurité", () => {
     expect(result.discarded).toBe(6);
   });
 
-  it("données : champs non classés seuls, jamais de conservation, une fois chacun", () => {
+  it("données : champs non classés seuls, conservation par défaut gardée, une fois chacun", () => {
     const result = triage([
-      sensitive(["clientes.telephone"], { retentionSuggestion: "3 ans" }),
+      sensitive(["clientes.telephone"], { retention: "3 ans après le dernier rendez-vous" }),
       sensitive(["clientes.telephone"]),
       sensitive(["clientes.id"]),
       sensitive(["clientes.photo"]),
-      sensitive(["clientes.note"], { retention: "1 an" }),
       sensitive(["clientes.note"], { conservation: "1 an" }),
+      sensitive(["clientes.note"], { retentionSuggestion: "1 an" }),
       sensitive(["clientes.note"]),
     ]);
     expect(result.accepted.map((c) => c.payload.fields)).toEqual([
       ["clientes.telephone"],
       ["clientes.note"],
     ]);
+    expect(result.accepted[0]?.payload.retention).toBe("3 ans après le dernier rendez-vous");
     expect(result.accepted[0]?.zone).toBe("clientes");
     expect(result.discarded).toBe(5);
   });

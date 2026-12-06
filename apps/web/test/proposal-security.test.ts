@@ -4,7 +4,7 @@ import { operationsOf } from "../src/lib/proposal-operations.ts";
 import { asSecurity } from "../src/lib/proposal-security.ts";
 import { fake } from "./support/proposals.tsx";
 
-/** TK-117 lot C : propositions de la Sécurité, de la relecture au lot (B806, A7). */
+/** TK-117 lot C : propositions de la Sécurité, de la relecture au lot (B806, B887). */
 const operationOf = (proposal: Parameters<typeof operationsOf>[0]) => operationsOf(proposal)[0];
 const of = (kind: string, content: Record<string, unknown>, position = 0) =>
   fake(position + 1, { kind: kind as never, title: "T", content, position });
@@ -33,7 +33,7 @@ describe("propositions de la Sécurité", () => {
     });
   });
 
-  it("donnée : suggestion de conservation seulement, jamais de durée", () => {
+  it("donnée : la conservation proposée part dans le lot (B887)", () => {
     const operation = operationOf(
       of("sensitive", {
         data: "D",
@@ -49,8 +49,19 @@ describe("propositions de la Sécurité", () => {
       data: "D",
       fields: ["a.b"],
       category: "contact",
+      retention: "9 ans",
       retentionSuggestion: "1 an",
     });
+  });
+
+  it("donnée d'une proposition ancienne : sa suggestion devient la conservation", () => {
+    const content = {
+      data: "D",
+      fields: ["a.b"],
+      category: "contact",
+      retentionSuggestion: "1 an",
+    };
+    expect(operationOf(of("sensitive", content))).toMatchObject({ retention: "1 an" });
   });
 
   it("droit, exigence, faits, résumé et section du dossier", () => {

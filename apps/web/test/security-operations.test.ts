@@ -13,7 +13,7 @@ import {
 } from "../src/lib/security-operations.ts";
 import { dataRow, detailOf } from "./support/security.tsx";
 
-/** TK-117 lot C : saisies des feuilles Menace et Donnée (maquette 15 l.706-715, A7). */
+/** TK-117 lot C : saisies des feuilles Menace et Donnée (maquette 15 l.706-715, B887). */
 const threatInput = {
   ...EMPTY_THREAT,
   title: " Créneaux bloqués ",
@@ -125,12 +125,11 @@ describe("feuille Donnée", () => {
     ).toEqual({ kind: "sensitive.update", specId: "reservations.note", retention: "2 ans" });
   });
 
-  it("préremplissage : jamais de conservation, la suggestion devient une aide (A7)", () => {
+  it("préremplissage : la durée par défaut de l'agent remplit la conservation (B887)", () => {
     const values = sensitivePrefillValues({
       type: "sensitive",
       values: { field: "a.b", data: "D", retentionSuggestion: "6 mois" },
     } as never);
-    expect(values).toEqual({ fields: "a.b", data: "D", suggestion: "6 mois" });
-    expect(values).not.toHaveProperty("retention");
+    expect(values).toEqual({ fields: "a.b", data: "D", retention: "6 mois", suggestion: "6 mois" });
   });
 });

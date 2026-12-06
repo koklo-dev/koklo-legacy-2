@@ -35,6 +35,7 @@ const SENSITIVE = {
   category: "contact",
   access: ["Gérante"],
   protection: "Chiffré au repos.",
+  retention: "3 ans après le dernier rendez-vous",
   retentionSuggestion: "3 ans",
 };
 const RIGHT = { role: "RL-gerante", permission: "PM-client.exporter", restriction: "2e facteur" };
@@ -73,15 +74,15 @@ describe("menace et donnée", () => {
     ]);
   });
 
-  it("donnée : jamais de conservation écrite, seulement une suggestion (A7)", () => {
+  it("donnée : conservation par défaut sur une ligne, jamais sous un autre nom (B887)", () => {
     expect(accepts(sensitiveProposalSchema, SENSITIVE)).toBe(true);
     expect(accepts(sensitiveProposalSchema, { ...SENSITIVE, specId: "clients.telephone" })).toBe(
       true,
     );
     refusesAll(sensitiveProposalSchema, SENSITIVE, [
       { conservation: "3 ans" },
-      { retention: "3 ans" },
       { conservation_proposee: "3 ans" },
+      { retention: "3 ans\npuis effacée" },
       { fields: [] },
       { fields: ["clients"] },
       { category: "sante" },
@@ -143,11 +144,13 @@ describe("vocabulaires et schémas demandés au fournisseur", () => {
     expect(Object.keys(SECURITY_PROPOSAL_VOCABULARY.section)).toEqual(Object.keys(SUMMARY));
   });
 
-  it("aucun schéma de la Sécurité ne propose de champ de conservation (A7)", () => {
+  it("seule la donnée propose une conservation par défaut (B887)", () => {
     for (const kind of ["threat", "sensitive", "right", "asvs", "summary"] as const) {
       const schema = JSON.stringify(jsonSchemaOf(PROPOSAL_SCHEMAS[kind]));
       expect(schema, kind).toContain("additionalProperties");
-      expect(schema, kind).not.toMatch(/"(conservation|retention)":/);
+      expect(schema, kind).not.toMatch(/"conservation":/);
+      if (kind === "sensitive") expect(schema).toMatch(/"retention":/);
+      else expect(schema, kind).not.toMatch(/"retention":/);
     }
   });
 

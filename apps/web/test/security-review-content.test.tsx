@@ -26,9 +26,10 @@ describe("relecture d'une proposition de la Sécurité", () => {
     expect(screen.getByText("F-004")).toBeVisible();
   });
 
-  it("donnée : la durée proposée est dite à saisir (A7)", () => {
-    show("sensitive", { fields: ["a.b"], category: "contact", retentionSuggestion: "1 an" });
-    expect(screen.getByText("Conservation suggérée, à saisir par vous")).toBeVisible();
+  it("donnée : la conservation proposée par l'agent est montrée (B887)", () => {
+    show("sensitive", { fields: ["a.b"], category: "contact", retention: "3 ans après le départ" });
+    expect(screen.getByText("Conservation proposée")).toBeVisible();
+    expect(screen.getByText("3 ans après le départ")).toBeVisible();
     expect(screen.getByText("Contact")).toBeVisible();
   });
 

@@ -29,7 +29,7 @@ export const readSummary = (workspace: Workspace): SecuritySummary =>
     ? readEntity(workspace, SUMMARY_PATH, (spec) => spec.securitySummaries)
     : emptySummary;
 
-/** Résumé écrit avec la carte de conservation recomposée depuis les seules durées saisies (A7, B796). */
+/** Résumé écrit avec la carte de conservation recomposée depuis les durées enregistrées (B796, B887). */
 export function writeSummary(
   workspace: Workspace,
   summary: SecuritySummary,

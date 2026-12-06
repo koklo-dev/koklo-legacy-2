@@ -87,7 +87,7 @@ function entriesAfter(
 
 /**
  * `sensitive.create|update|delete` sur `security/data.yaml` ; une entrée se désigne par son premier champ. Un champ déjà
- * classé ailleurs rend le fichier invalide (`SPEC_INVALID`). La conservation n'est que celle de l'opération (A7).
+ * classé ailleurs rend le fichier invalide (`SPEC_INVALID`). La conservation n'est que celle de l'opération (B887).
  */
 export function applySensitive(workspace: Workspace, operation: BatchOperation): void {
   forbidDesigner(workspace);

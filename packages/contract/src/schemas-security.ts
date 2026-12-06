@@ -156,7 +156,7 @@ const sensitiveFields = {
   data: line(200),
   fields: z.array(fieldOrTableSchema).min(1).max(200),
   category: dataCategorySchema,
-  /** Saisie humaine seule (A7) ; vide : retirée. Refusée dans un lot qui porte des propositions. */
+  /** Proposée par l'agent ou saisie, relue par l'équipe (B887) ; vide : retirée. */
   retention: removable(300),
   retentionSuggestion: removable(300),
   access: z.array(line(120)).max(30),

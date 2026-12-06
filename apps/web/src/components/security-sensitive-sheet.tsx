@@ -63,30 +63,30 @@ function Identity(context: Context) {
   );
 }
 
-/** Conservation saisie par un humain (A7) : la suggestion de l'agent n'est qu'une aide sous le champ. */
+/**
+ * Conservation préremplie par l'agent (durées de référence RGPD), relue et corrigée par l'équipe (TK-117b, B887). Une
+ * suggestion d'une version plus ancienne reste affichée sous le champ.
+ */
 function Keeping(context: Context) {
   const { values, set } = context;
   return (
     <>
-      {/* La conservation se saisit après enregistrement : une proposition n'en porte aucune (A7). */}
-      {context.proposal ? null : (
-        <TextField
-          {...common(context, "retention")}
-          label="Conservation"
-          required={needsRetention(values.category)}
-          value={values.retention}
-          maxLength={300}
-          hint={
-            <>
-              Une durée, et à partir de quand.
-              {values.suggestion ? (
-                <span className="block">{`Proposée par l'agent : ${values.suggestion}`}</span>
-              ) : null}
-            </>
-          }
-          onChange={(retention) => set({ retention })}
-        />
-      )}
+      <TextField
+        {...common(context, "retention")}
+        label="Conservation"
+        required={needsRetention(values.category)}
+        value={values.retention}
+        maxLength={300}
+        hint={
+          <>
+            Une durée, et à partir de quand.
+            {values.suggestion && values.suggestion !== values.retention ? (
+              <span className="block">{`Proposée par l'agent : ${values.suggestion}`}</span>
+            ) : null}
+          </>
+        }
+        onChange={(retention) => set({ retention })}
+      />
       <TagsField
         {...common(context, "access")}
         label="Qui y accède"

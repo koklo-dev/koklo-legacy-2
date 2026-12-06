@@ -1,4 +1,5 @@
 import { DATA_CATEGORY_PILL, type DataCategoryKind, EntityChip } from "@koklo/ui";
+import { retentionOf } from "../lib/proposal-security.ts";
 import type { ProposalOutput } from "../lib/proposal-types.ts";
 import {
   CARD_TITLES,
@@ -53,10 +54,7 @@ function SensitiveContent({ content }: { content: Content }) {
     <>
       <Block title="Champs" value={strings(content.fields).join(", ")} />
       <Block title="Catégorie" value={category?.label ?? ""} />
-      <Block
-        title="Conservation suggérée, à saisir par vous"
-        value={text(content.retentionSuggestion)}
-      />
+      <Block title="Conservation proposée" value={retentionOf(content)} />
       <Block title="Qui y accède" value={strings(content.access).join(" ; ")} />
       <Block title="Protection" value={text(content.protection)} />
     </>

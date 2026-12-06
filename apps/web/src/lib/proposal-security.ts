@@ -8,7 +8,8 @@ type Content = Record<string, unknown>;
 
 /**
  * Propositions de la Sécurité (TK-117, B806) : `threat`, `sensitive`, `right`, `asvs`, `summary` et les sections de son
- * dossier. Une conservation proposée ne part jamais dans un lot (A7) : seule la suggestion est gardée.
+ * dossier. La conservation proposée par l'agent part dans le lot (TK-117b, B887) ; une proposition plus ancienne qui
+ * n'a qu'une suggestion la donne comme conservation.
  */
 const FIELDS = {
   threat: [
@@ -23,7 +24,15 @@ const FIELDS = {
     "scenario",
     "links",
   ],
-  sensitive: ["data", "fields", "category", "access", "protection", "retentionSuggestion"],
+  sensitive: [
+    "data",
+    "fields",
+    "category",
+    "access",
+    "protection",
+    "retention",
+    "retentionSuggestion",
+  ],
   right: ["role", "permission", "restriction", "ownershipRule"],
   summary: ["location", "protection", "access", "signIn", "checks", "incident"],
 } as const;
@@ -82,13 +91,25 @@ function asvsOperation(content: Content): Operation {
     : operation("asvs.create", fields);
 }
 
+/** Conservation d'une donnée proposée : celle de l'agent, sinon la suggestion d'une proposition plus ancienne. */
+export const retentionOf = (content: Content): string =>
+  str(content.retention) || str(content.retentionSuggestion);
+
+const withRetention = (content: Content): Content => {
+  const retention = retentionOf(content);
+  return retention ? { ...content, retention } : content;
+};
+
 /** Opération d'une proposition acceptée de la Sécurité (une seule par proposition). */
 export function securityOperationOf(proposal: ProposalOutput): Operation | null {
   if (isSecurityDocument(proposal)) return docOperation(proposal);
   const { kind, content } = proposal;
   if (kind === "asvs") return asvsOperation(content);
   if (!Object.hasOwn(FIELDS, kind)) return null;
-  const fields = pick(content, FIELDS[kind as keyof typeof FIELDS]);
+  const fields = pick(
+    kind === "sensitive" ? withRetention(content) : content,
+    FIELDS[kind as keyof typeof FIELDS],
+  );
   if (kind === "summary") return operation("summary.update", fields);
   if (kind === "right") return operation("right.create", fields);
   const specId = str(content.specId);
