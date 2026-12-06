@@ -27,7 +27,8 @@ export const prismaEnum = (name: string): string[] => {
     read("packages/db/prisma/schema.prisma"),
   );
   if (!match?.[1]) throw new Error(`enum ${name} introuvable dans schema.prisma`);
-  return sorted(match[1].split(/\s+/).filter((w) => /^[A-Za-z_]+$/.test(w)));
+  const body = match[1].replace(/\/\/.*$/gm, ""); // commentaires `//` et `///` retirés
+  return sorted(body.split(/\s+/).filter((w) => /^[A-Za-z_]+$/.test(w)));
 };
 export const zodEnum = (file: string, field: string): string[] => {
   const match = new RegExp(`${field}:\\s*z\\.enum\\(\\[([^\\]]+)\\]\\)`).exec(

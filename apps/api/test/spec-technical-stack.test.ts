@@ -10,6 +10,7 @@ import {
   operationRows,
   type SpecBench,
   specScene,
+  untilCommitted,
 } from "./helpers/spec-batch.ts";
 import { itemApi } from "./helpers/spec-items.ts";
 import { readScene, type SpecReadScene, seedIndex, specReadApi } from "./helpers/spec-read.ts";
@@ -174,10 +175,11 @@ describe("spec.technical.stack.choose", () => {
   it("un lot d'une seule stack.update : choix retenu, statut choisi, un commit", async () => {
     const b = write();
     const s = await chooseScene(b);
-    const res = await technicalApi(b.app, s.world.actors.dev).choose(
+    const res = await untilCommitted(
+      b.app,
+      s.world.actors.dev,
       s.projectId,
-      "ST-sms",
-      "Twilio",
+      await technicalApi(b.app, s.world.actors.dev).choose(s.projectId, "ST-sms", "Twilio"),
     );
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.status).toBe("committed");

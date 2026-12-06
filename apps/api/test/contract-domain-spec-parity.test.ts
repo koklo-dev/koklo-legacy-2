@@ -38,6 +38,7 @@ describe("D1 énumérations du dépôt : copie en dur, domaine, base", () => {
     expect(options(api.specBatchStatusSchema)).toEqual(prismaEnum("WriteBatchStatus"));
     expect(prismaEnum("InstallationStatus")).toEqual(["active", "deleted", "suspended"]);
     expect(prismaEnum("WriteBatchStatus")).toEqual([
+      "applied",
       "committed",
       "committing",
       "conflict",

@@ -39,8 +39,8 @@ describe("outputOf", () => {
     ).toBe(false);
   });
 
-  it("applied (TK-143) : non ouvert, servi committing au contrat tant que 3.21.0 n'existe pas", () => {
-    expect(outputOf(record({ status: "applied" })).status).toBe("committing");
+  it("applied (TK-143) : non ouvert, servi tel quel depuis le contrat 3.21.0", () => {
+    expect(outputOf(record({ status: "applied" })).status).toBe("applied");
     expect(outputOf(record({ status: "committed" })).status).toBe("committed");
   });
 });

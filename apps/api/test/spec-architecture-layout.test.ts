@@ -9,6 +9,7 @@ import {
   installSpecBench,
   operationRows,
   specScene,
+  untilCommitted,
 } from "./helpers/spec-batch.ts";
 import { entity, readScene, seedIndex } from "./helpers/spec-read.ts";
 import { send } from "./helpers/tickets.ts";
@@ -52,7 +53,7 @@ const saveAs = (
     "post",
     layoutPath(s.projectId),
     saveBody(s.projectId, over),
-  );
+  ).then((res) => untilCommitted(b.app, s.world.actors[role], s.projectId, res));
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: suite de cas d'une même procédure, un test par comportement
 describe("spec.architecture.layout.save", () => {

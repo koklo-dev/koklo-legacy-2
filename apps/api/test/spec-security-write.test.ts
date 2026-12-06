@@ -10,6 +10,7 @@ import {
   installSpecBench,
   type SpecBench,
   specScene,
+  untilCommitted,
 } from "./helpers/spec-batch.ts";
 import { type SpecReadScene, seedIndex } from "./helpers/spec-read.ts";
 import { securityApi, tableEntity } from "./helpers/spec-security.ts";
@@ -74,9 +75,12 @@ describe("écritures de la Sécurité jusqu'au dépôt", () => {
     const b = write();
     const s = await scene(b);
     const before = await headOf(b, s);
-    const res = await securityApi(b.app, s.world.actors.dev).createThreat(s.projectId, {
-      surfaces: ["api"],
-    });
+    const res = await untilCommitted(
+      b.app,
+      s.world.actors.dev,
+      s.projectId,
+      await securityApi(b.app, s.world.actors.dev).createThreat(s.projectId, { surfaces: ["api"] }),
+    );
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.status).toBe("committed");
     expect(res.body.results).toEqual([{ position: 0, kind: "threat.create", specId: "SEC-T01" }]);
@@ -97,11 +101,16 @@ describe("écritures de la Sécurité jusqu'au dépôt", () => {
   it("donnée classée sans proposition : security/data.yaml écrit", async () => {
     const b = write();
     const s = await scene(b);
-    const res = await securityApi(b.app, s.world.actors.owner).classify(s.projectId, {
-      data: "Téléphone",
-      fields: ["clientes.telephone"],
-      category: "contact",
-    });
+    const res = await untilCommitted(
+      b.app,
+      s.world.actors.owner,
+      s.projectId,
+      await securityApi(b.app, s.world.actors.owner).classify(s.projectId, {
+        data: "Téléphone",
+        fields: ["clientes.telephone"],
+        category: "contact",
+      }),
+    );
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.status).toBe("committed");
     const file = await fileOf(b, s, "security/data.yaml");
