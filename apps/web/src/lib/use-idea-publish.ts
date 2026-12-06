@@ -39,6 +39,7 @@ export function useIdeaPublish(projectId: string, beforePublish: () => Promise<v
     batchId,
     active: state.kind === "publishing" && batchId !== null,
     eager: false,
+    untilCommitted: true,
     onBatch: (batch) => {
       if (batch.status === "committed") {
         key.current = null;

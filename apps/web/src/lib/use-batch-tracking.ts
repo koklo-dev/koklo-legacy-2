@@ -18,12 +18,22 @@ interface TrackingOptions extends Handlers {
   batchId: string | null;
   /** Première relecture immédiate (reprise au rechargement) au lieu d'attendre 300 ms. */
   eager: boolean;
+  /**
+   * Suivre jusqu'au commit (version `idea-vN`, passage au cadrage : ils ont besoin du SHA réel, B892). Sinon le suivi
+   * s'arrête dès que le lot est appliqué (TK-144).
+   */
+  untilCommitted?: boolean;
 }
 
-const TERMINAL = ["applied", "committed", "failed", "conflict"];
+const SETTLED = ["committed", "failed", "conflict"];
+const TERMINAL = ["applied", ...SETTLED];
 
 /** Une fenêtre de suivi : relectures en backoff (300 ms, ×1,5, 2 s), suspendues onglet masqué, bornées à 60 s. */
-function createPoller(read: () => Promise<SpecBatchOutput>, handlers: () => Handlers) {
+function createPoller(
+  read: () => Promise<SpecBatchOutput>,
+  handlers: () => Handlers,
+  terminal: readonly string[],
+) {
   let stopped = false;
   let waiting = false;
   let attempt = 0;
@@ -52,7 +62,7 @@ function createPoller(read: () => Promise<SpecBatchOutput>, handlers: () => Hand
       const batch = await read();
       if (stopped) return;
       handlers().onBatch(batch);
-      if (TERMINAL.includes(batch.status)) return stop();
+      if (terminal.includes(batch.status)) return stop();
     } catch (error) {
       handlers().onError(error);
     }
@@ -88,6 +98,7 @@ export function useBatchTracking(options: TrackingOptions) {
     const poller = createPoller(
       () => orpc.specBatch.get.call({ projectId, batchId }),
       () => latest.current,
+      latest.current.untilCommitted ? SETTLED : TERMINAL,
     );
     poller.start(restarted.current || latest.current.eager);
     restarted.current = false;
