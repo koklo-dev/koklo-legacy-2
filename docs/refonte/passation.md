@@ -61,10 +61,11 @@ last_reviewed: 2026-11-21
 | 026 | TK-115k (recette du 2026-12-01 : retrouver un élément cité depuis l'interface) | ✅ fusionné (PR #263, `afef0eae`, déploiement staging réussi) ; décision B879 ; web seul |
 | 026 | Dépendance `cross-spawn` 7.1.2 (CVE-2026-137199, scan `trivy` bloquant ; surcharge dans `pnpm-workspace.yaml`) | ✅ fusionné (PR #262, `7fd6d424`) |
 | 026 | TK-115l (recette du 2026-12-01 : impossible de modifier un document ; option B, éditeur de l'Idée partagé) | ✅ fusionné (PR #264, `a998fa95`, déploiement staging réussi) ; décisions B880 à B883 ; web seul |
-| 026 | TK-115m (accord du 2026-12-01 : « Modifier » sur toutes les propositions en relecture) | PR ouverte ; décisions B884 à B886 ; web et `ProposalReview` |
+| 026 | TK-115m (accord du 2026-12-01 : « Modifier » sur toutes les propositions en relecture) | ✅ fusionné (PR #265, `e347d835`) ; décisions B884 à B886 ; web et `ProposalReview` |
+| 026 | TK-117b (recette du 2026-12-06 : la conservation des données sensibles devait être proposée par l'agent) | PR ouverte ; décision B887 (remplace A7, B796, B821) ; schéma des propositions, consignes de l'agent, API (refus du lot retiré), web ; ni contrat, ni migration |
 | 032 | TK-130 (retrait de l'exécution d'agents par Koklo : adaptateur, quotas et leurs tests supprimés, machine d'étapes gardée, ADR 0023, ADR 0014 « remplacée ») | ✅ fusionné (PR #250, `74cc41ae`, déploiement staging réussi) ; décisions B839 à B843 ; ni contrat, ni migration, ni écran. Signalé, non corrigé : `.project/loop/claude-invoke.sh` (boucle de développement, hors produit) ; 4 ancres cassées et ADR 0012, 0013, 0017 à 0022 absentes de l'index d'`architecture.md` |
 
-Ticket en cours : TK-115m (PR ouverte) ; recette du sprint 026 en cours par l'utilisateur. **Demander à
+Ticket en cours : TK-117b (PR ouverte) ; recette du sprint 026 en cours par l'utilisateur. **Demander à
 l'utilisateur avant d'ouvrir TK-63** (puis TK-64, TK-65).
 Restent la recette staging du sprint 026 et ses cases (TK-115b compris), à cocher après elle seulement.
 
@@ -85,6 +86,7 @@ Interdit pour l'instant : le lot 12 (`23-Lot12Tickets`). Questions ouvertes pour
 
 ## Règles de l'utilisateur (ne pas redemander)
 
+- **2026-12-06, principe produit** : par défaut, l'agent préremplit tout ce qu'il peut proposer, valeurs de conformité comprises (ex. durées de conservation selon le RGPD) ; l'humain relit et décide en dernier. Ne plus laisser un champ vide « à saisir par l'humain » par prudence : proposer une valeur par défaut justifiée par une convention, relue en relecture (B887).
 - **2026-11-27 au soir** : le mandat ci-dessous est suspendu. Arrêt après TK-117 demandé, puis, après redémarrage du
   poste, « tu peux continuer » (lu : finir TK-117 et TK-130, demander avant le ticket suivant).
 - **Mandat du 2026-11-27** : livraison continue du sprint 026 sans l'utilisateur (TK-115 fusionné, PR #245, `d048a99b` ;

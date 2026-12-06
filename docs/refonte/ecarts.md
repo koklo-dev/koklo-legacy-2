@@ -463,7 +463,7 @@ Tests à réécrire avec ces retraits :
 
 | Maquette ou passation | Livré | Raison |
 |---|---|---|
-| Maquette 15 l.714 et préremplissage : « Conservation » remplie par l'agent | L'agent ne remplit jamais la durée ; suggestion en aide sous le champ | A7, B796 |
+| Maquette 15 l.714 et préremplissage : « Conservation » remplie par l'agent | Écart levé le 2026-12-06 (TK-117b) : l'agent remplit la durée par défaut, comme la planche | B887 (remplace A7, B796) |
 | l.552-557 : nombres d'exigences par chapitre et facteur par niveau | Comptes des seules exigences listées ; « À vérifier » sinon | B798 : aucun catalogue inventé |
 | l.558-559, l.199 : secrets nommant un hébergeur, outils Semgrep, Gitleaks, OSV-Scanner | Contenu du fichier ou « À préciser » ; aucun nom d'outil | B799, A8 |
 | l.541 : « aucun transfert hors de l'Union européenne » | « transferts à préciser » tant que `data.yaml` ne le dit pas | B800 : rien d'affirmé sans donnée |

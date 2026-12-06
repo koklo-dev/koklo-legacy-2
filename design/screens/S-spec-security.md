@@ -1,7 +1,7 @@
 ---
 id: S-spec-security
 titre: Spec · Sécurité (Prêt, Génération, Relecture, Liste · équipe, Validé, À revoir, Vue client ; onglets Menaces, Données sensibles, Droits, Exigences, Résumé client, Document)
-version: 4
+version: 5
 ---
 > Maquette qui fait foi : `docs/refonte/maquettes/15-Lot14Securite.html` (`pnpm maquette 15`), passations 21 §1, §2 et §4 (hors `audit.*`), 11, 14, 07. Même socle que [S-spec-technical](S-spec-technical.md). Écarts : `docs/refonte/ecarts.md` ; décisions B790 à B813.
 
@@ -51,12 +51,12 @@ Ordre : en-tête, bandeau, onglets, filtres, liste, fiche. Onglets `nav` avec `a
 ## 8. Alternatives écartées
 - Matrice des droits modifiable sur l'écran : écartée, les permissions appartiennent au Fonctionnel ; la Sécurité ne fait que restreindre, par une proposition relue (B794).
 - Reprendre `PermissionMatrix` telle quelle (filtre, « autorisé ») : écartée, la maquette 15 demande des cases courtes ; une variante de la même famille.
-- Une durée de conservation préremplie à valider d'un clic : écartée (A7), la valeur doit être saisie.
+- Une conservation toujours saisie à la main, l'agent ne donnant qu'une aide : écartée le 2026-12-06 (B887, remplace A7). L'agent préremplit une durée par défaut tirée des durées de référence RGPD ; elle se relit et se corrige en relecture (« Modifier ») ou dans la feuille.
 - Contact d'incident écrit dans le dépôt de spec : écarté, donnée personnelle hors Git (B801).
 - Catalogue ASVS complet embarqué : écarté, rien dans les passations ; les exigences viennent des propositions relues (B798).
 
 ## 9. Questions ouvertes
-Relecture juridique des conservations et du registre avant la production (A7). Le résumé annonce la baseline 0, livrée plus tard (TK-126). Les contrôles de CI décrits arrivent avec TK-133.
+Relecture juridique des durées proposées et du registre avant la production (B887). Le résumé annonce la baseline 0, livrée plus tard (TK-126). Les contrôles de CI décrits arrivent avec TK-133.
 
 ## 10. Historique
 | Version | Date | Ticket | Changement et raison |
