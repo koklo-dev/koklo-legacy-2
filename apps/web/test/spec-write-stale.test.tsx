@@ -1,9 +1,13 @@
-import { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { followIndex } from "../src/lib/use-index-wait.ts";
-import { advance, batch, conflictBatch, failedBatch, NEW_SHA } from "./support/feature-form.tsx";
+import {
+  advance,
+  appliedBatch,
+  conflictBatch,
+  failedBatch,
+  NEW_SHA,
+} from "./support/feature-form.tsx";
 import { head } from "./support/features.tsx";
 import { renderTechnical, serveTechnical } from "./support/technical.tsx";
 import { polyfillRadix, procedures, resetWebMocks, watchUrl } from "./support/web-mocks.ts";
@@ -94,31 +98,13 @@ describe("« Choisir » en échec pour une autre raison (TK-115c)", () => {
   });
 });
 
-describe("« Choisir » pendant que la liste rattrape la dernière écriture (TK-115c)", () => {
-  it("reste désactivé tant que la version écrite n'est pas lue", async () => {
-    procedures.specTechnicalStackChoose.mockResolvedValue(batch());
+describe("« Choisir » après une écriture appliquée (TK-144)", () => {
+  it("reste actif : l'index n'est plus attendu", async () => {
+    procedures.specTechnicalStackChoose.mockResolvedValue(appliedBatch());
     renderTechnical();
     await user().click(await choose());
-    await advance(31 * SECOND);
-    expect(await choose()).toBeDisabled();
-    indexed = head({ commitSha: NEW_SHA });
-    await advance(6 * SECOND);
+    await advance(2 * SECOND);
     await waitFor(async () => expect(await choose()).toBeEnabled());
-  });
-});
-
-describe("suivi de la version après un enregistrement hors formulaire (TK-115c)", () => {
-  it("relit `spec.head` jusqu'à la version écrite, puis relit la spec", async () => {
-    const client = new QueryClient();
-    const invalidate = vi.spyOn(client, "invalidateQueries");
-    followIndex(client, "projet", NEW_SHA);
-    await advance(5 * SECOND);
-    expect(invalidate).not.toHaveBeenCalled();
-    indexed = head({ commitSha: NEW_SHA });
-    await advance(3 * SECOND);
-    expect(invalidate).toHaveBeenCalledTimes(1);
-    const reads = procedures.specHead.mock.calls.length;
-    await advance(10 * SECOND);
-    expect(procedures.specHead.mock.calls.length).toBe(reads);
+    expect(procedures.specTechnicalStackChoose).toHaveBeenCalledTimes(1);
   });
 });

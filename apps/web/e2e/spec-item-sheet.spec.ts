@@ -134,7 +134,9 @@ test("liens : l'autocomplétion trouve un élément hors des pages chargées (R-
   await expect(dialogOf(page).getByRole("button", { name: "Retirer R-0987" })).toBeVisible();
 });
 
-test("enregistrement : un toast avec le commit, puis le panneau se ferme", async ({ page }) => {
+test("enregistrement : un toast sans révision provisoire, puis le panneau se ferme", async ({
+  page,
+}) => {
   await open(page, "create");
   const dialog = dialogOf(page);
   await dialog
@@ -145,11 +147,9 @@ test("enregistrement : un toast avec le commit, puis le panneau se ferme", async
     .getByRole("radio", { name: "Importante" })
     .click();
   await dialog.getByRole("button", { name: /^Enregistrer/ }).click();
-  await expect(page.getByText(/enregistrée dans la spec · commit [0-9a-f]{7}/).first()).toBeVisible(
-    {
-      timeout: 20_000,
-    },
-  );
+  await expect(page.getByText(/enregistrée dans la spec$/).first()).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(dialogOf(page)).toHaveCount(0);
 });
 

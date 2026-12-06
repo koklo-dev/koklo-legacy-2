@@ -16,13 +16,13 @@ interface TrackingOptions extends Handlers {
   /** Vrai tant que le lot est en file ou en cours d'écriture. */
   active: boolean;
   batchId: string | null;
-  /** Première relecture immédiate (reprise au rechargement) au lieu d'attendre 1,5 s. */
+  /** Première relecture immédiate (reprise au rechargement) au lieu d'attendre 300 ms. */
   eager: boolean;
 }
 
-const TERMINAL = ["committed", "failed", "conflict"];
+const TERMINAL = ["applied", "committed", "failed", "conflict"];
 
-/** Une fenêtre de suivi : relectures en backoff, suspendues onglet masqué, bornées à 60 s. */
+/** Une fenêtre de suivi : relectures en backoff (300 ms, ×1,5, 2 s), suspendues onglet masqué, bornées à 60 s. */
 function createPoller(read: () => Promise<SpecBatchOutput>, handlers: () => Handlers) {
   let stopped = false;
   let waiting = false;
@@ -72,7 +72,7 @@ function createPoller(read: () => Promise<SpecBatchOutput>, handlers: () => Hand
 }
 
 /**
- * Relit `specBatch.get` en backoff (1,5 s, x1,5, plafonné à 5 s) pendant 60 s au plus, suspendu onglet masqué.
+ * Relit `specBatch.get` en backoff (300 ms, x1,5, plafonné à 2 s) pendant 60 s au plus, suspendu onglet masqué.
  * Jamais un nouvel envoi. `restart()` ouvre une nouvelle fenêtre bornée avec une relecture immédiate.
  */
 export function useBatchTracking(options: TrackingOptions) {

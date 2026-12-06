@@ -282,7 +282,7 @@ function Detail({ page, choice }: { page: TechnicalPageModel; choice: StackSumma
       choice={choice}
       onEdit={form.canWrite ? () => form.openEdit(choice.specId) : undefined}
       onChoose={form.canWrite ? (option) => choose(choice.specId, option) : undefined}
-      choosing={write.busy || write.behind}
+      choosing={write.busy}
     />
   );
 }

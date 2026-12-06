@@ -276,17 +276,16 @@ describe("Envoi en cours (§4.4)", () => {
     expect(liveText()).toContain("Envoi de votre modification…");
   });
 
-  it("indicateur « Avancement de l'enregistrement » : trois étapes, icône + texte, étape 1 en cours", async () => {
+  it("indicateur « Avancement de l'enregistrement » : deux étapes, icône + texte, étape 1 en cours", async () => {
     const panel = await openCreate();
     await fillMinimum(panel);
     await clickSave(panel);
     const list = await panel.findByRole("list", { name: "Avancement de l'enregistrement" });
     expect(list.tagName).toBe("OL");
     const items = within(list).getAllByRole("listitem");
-    expect(items).toHaveLength(3);
+    expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent(/Envoi.*En cours…/);
     expect(items[1]).toHaveTextContent(/Écriture dans la spec.*À faire/);
-    expect(items[2]).toHaveTextContent(/Mise à jour de la liste.*À faire/);
     for (const item of items)
       expect(item.querySelector("svg, [data-icon], [aria-hidden='true']")).not.toBeNull();
   });

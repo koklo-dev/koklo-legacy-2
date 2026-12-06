@@ -10,6 +10,7 @@ import {
   VirtualList,
 } from "@koklo/ui";
 import { useEffect, useRef } from "react";
+import { withPendingRow } from "../lib/features-pending-row.ts";
 import type { FeaturesPageModel } from "../lib/use-features-page.ts";
 import { FeatureSheet } from "./feature-sheet.tsx";
 import { SpecBody } from "./features-body.tsx";
@@ -50,6 +51,7 @@ function BuildingNotice() {
 
 function ListView({ page, building }: { page: FeaturesPageModel; building: boolean }) {
   const { features } = page.data;
+  const rows = withPendingRow(features.items, features.total, page.write);
   return (
     <div className="flex flex-col gap-4">
       {building ? <BuildingNotice /> : null}
@@ -63,8 +65,8 @@ function ListView({ page, building }: { page: FeaturesPageModel; building: boole
         </InlineAlert>
       ) : null}
       <FeaturesList
-        items={features.items}
-        total={features.total}
+        items={rows.items}
+        total={rows.total}
         offset={features.offset}
         stale={features.stale}
         selected={page.url.feature}

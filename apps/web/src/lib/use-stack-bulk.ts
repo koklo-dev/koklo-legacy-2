@@ -2,7 +2,7 @@
 
 import type { SpecOperation } from "@koklo/contract";
 import { useEffect, useState } from "react";
-import { BULK_BEHIND, BULK_BUSY } from "./technical-labels.ts";
+import { BULK_BUSY } from "./technical-labels.ts";
 import { type FeatureWrite, STACK_LOT_TARGET, WRITTEN_PHASES } from "./use-feature-submit.ts";
 
 /** Numéro d'écriture de la sélection groupée. */
@@ -20,7 +20,6 @@ export function useStackBulk(projectId: string, write: FeatureWrite) {
   }, [written]);
   let blocked: string | null = null;
   if (write.busy) blocked = BULK_BUSY;
-  else if (write.behind) blocked = BULK_BEHIND;
   return {
     open,
     blocked,

@@ -15,6 +15,8 @@ const PENDING_PREFIX = "koklo:feature-pending:";
 export const FRAMING_DRAFT_PREFIX = "koklo:framing-draft:";
 /** Copie locale d'une page de l'espace Idée (TK-89) : même cycle de vie, purgée avec les autres. */
 export const IDEA_DRAFT_PREFIX = "koklo:idea-draft:";
+/** Lots appliqués suivis par l'indicateur de synchronisation (TK-144) : même cycle de vie, purgés avec les autres. */
+export const SYNC_LOTS_PREFIX = "koklo:sync-lots:";
 
 export interface FeatureDraft {
   values: FeatureFormValues;
@@ -118,12 +120,29 @@ export const withOwner = (scope: StorageScope, value: object) => ({
   organizationId: scope.organizationId,
 });
 
+/**
+ * Cibles dont l'écriture vient d'aboutir : le démontage du formulaire ne doit pas réécrire leur brouillon (le panneau
+ * se ferme dès `applied`, avant que le formulaire ait rendu la phase « écrit »). Levée à la réouverture.
+ */
+const written = new Set<string>();
+export const markWritten = (projectId: string, target: string): void => {
+  written.add(draftKey(projectId, target));
+};
+export const reopenDraft = (projectId: string, target: string): void => {
+  written.delete(draftKey(projectId, target));
+};
+/** Oublie toutes les écritures abouties (changement de session, tests). */
+export const resetWrittenMarks = (): void => written.clear();
+
 export const saveDraft = (
   scope: Scope,
   projectId: string,
   target: string,
   draft: FeatureDraft,
-): boolean => (scope ? writeStored(draftKey(projectId, target), withOwner(scope, draft)) : false);
+): boolean => {
+  const key = draftKey(projectId, target);
+  return scope && !written.has(key) ? writeStored(key, withOwner(scope, draft)) : false;
+};
 
 export const readDraft = (
   scope: Scope,
@@ -136,7 +155,13 @@ export const readDraft = (
 export const clearDraft = (projectId: string, target: string): void =>
   removeStored(draftKey(projectId, target));
 
-const OWNED_PREFIXES = [DRAFT_PREFIX, PENDING_PREFIX, FRAMING_DRAFT_PREFIX, IDEA_DRAFT_PREFIX];
+const OWNED_PREFIXES = [
+  DRAFT_PREFIX,
+  PENDING_PREFIX,
+  FRAMING_DRAFT_PREFIX,
+  IDEA_DRAFT_PREFIX,
+  SYNC_LOTS_PREFIX,
+];
 
 function removeWhere(drop: (key: string, data: unknown) => boolean): void {
   try {
@@ -168,6 +193,7 @@ export function clearAllFeatureStorage(): void {
 /** Fin de session (déconnexion, session expirée) : tout est effacé et plus rien n'est écrit jusqu'à la suivante. */
 export function endFeatureSession(): void {
   sessionEnded = true;
+  resetWrittenMarks();
   clearAllFeatureStorage();
 }
 

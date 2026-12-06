@@ -9,9 +9,12 @@ import { pollDelay, TRACKING_LIMIT_MS } from "./feature-tracking.ts";
 import { orpc } from "./orpc.ts";
 import { type BatchPlan, isSavable, planBatches } from "./proposal-operations.ts";
 import type { ProposalOutput } from "./proposal-types.ts";
-import { followIndex } from "./use-index-wait.ts";
+import { keepInput } from "./sync-lots.ts";
+import { trackLot } from "./sync-store.ts";
+import { useStorageScope } from "./use-storage-scope.ts";
 
-const TERMINAL = ["committed", "failed", "conflict"];
+/** `applied` est un succès (TK-144) : la spec est écrite, son commit suit sans la page. */
+const TERMINAL = ["applied", "committed", "failed", "conflict"];
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export interface SaveResult {
@@ -51,7 +54,7 @@ function allSkipped(error: unknown): Skipped | null {
   return Array.isArray(skipped) && skipped.length > 0 ? (skipped as Skipped) : null;
 }
 
-/** Relit le lot jusqu'à son état terminal (60 s au plus, comme le suivi d'une fonctionnalité). */
+/** Relit le lot jusqu'à `applied` ou un état terminal (60 s au plus, comme le suivi d'une fonctionnalité). */
 async function follow(projectId: string, batch: SpecBatchOutput): Promise<SpecBatchOutput> {
   let current = batch;
   const start = Date.now();
@@ -102,6 +105,20 @@ const submitInput = (projectId: string, branch: string | undefined, plan: BatchP
   skipConflicts: { proposals: plan.operationProposals },
 });
 
+/** Un lot appliqué est suivi par l'indicateur de synchronisation jusqu'à son commit, sans la page. */
+function trackApplied(
+  projectId: string,
+  scope: ReturnType<typeof useStorageScope>,
+  batch: SpecBatchOutput,
+  plan: BatchPlan,
+  input: ReturnType<typeof submitInput>,
+): void {
+  const count = plan.proposalIds.length;
+  const title = count > 1 ? `${count} propositions` : "1 proposition";
+  const lot = { batchId: batch.id, title, count, savedAt: new Date().toISOString() };
+  trackLot(projectId, scope, { ...lot, input: keepInput(input) }, "applied");
+}
+
 /**
  * Enregistrement des propositions acceptées : un seul `specBatch.submit` jusqu'à 200, sinon un commit par groupe,
  * l'un après l'autre. Rien n'est écrit sans appel explicite ; un lot en échec arrête la suite (« M à reprendre »).
@@ -110,19 +127,20 @@ export function useProposalSave(options: { projectId: string; branch: string | u
   const { projectId, branch } = options;
   const submit = useMutation(orpc.specBatch.submit.mutationOptions());
   const queryClient = useQueryClient();
+  const scope = useStorageScope();
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState<ProposalSaveProgress | undefined>(undefined);
   const busy = useRef(false);
-  /** Dernière version écrite : suivie jusqu'à l'index, sinon l'écran garderait celle d'avant (TK-115c). */
-  const written = useRef<string | null>(null);
 
   const runPlan = useCallback(
     async (plan: BatchPlan): Promise<PlanOutcome> => {
       try {
-        const batch = await submit.mutateAsync(submitInput(projectId, branch, plan));
+        const input = submitInput(projectId, branch, plan);
+        const batch = await submit.mutateAsync(input);
         const done = await follow(projectId, batch);
-        const code = done.status === "committed" ? null : (done.errorCode ?? done.status);
-        if (!code && done.commitSha) written.current = done.commitSha;
+        const ok = done.status === "committed" || done.status === "applied";
+        if (done.status === "applied") trackApplied(projectId, scope, done, plan, input);
+        const code = ok ? null : (done.errorCode ?? done.status);
         return { code, skipped: batch.skipped ?? [] };
       } catch (error) {
         const skipped = allSkipped(error);
@@ -131,7 +149,7 @@ export function useProposalSave(options: { projectId: string; branch: string | u
           : { code: errorCode(error) ?? "ERROR", skipped: [] };
       }
     },
-    [branch, projectId, submit],
+    [branch, projectId, scope, submit],
   );
 
   /** `retryOf` : lots échoués rejoués (clé de réessai `-r<empreinte>`, B673). */
@@ -148,17 +166,15 @@ export function useProposalSave(options: { projectId: string; branch: string | u
       if (plans.length === 0) return null;
       busy.current = true;
       setSaving(true);
-      written.current = null;
       const result = await runPlans(plans, runPlan, setProgress);
       await queryClient.invalidateQueries({ queryKey: orpc.proposal.key() });
       await queryClient.invalidateQueries({ queryKey: orpc.spec.key() });
-      if (written.current) followIndex(queryClient, projectId, written.current);
       busy.current = false;
       setSaving(false);
       setProgress(undefined);
       return result;
     },
-    [projectId, queryClient, runPlan],
+    [queryClient, runPlan],
   );
   return { saving, progress, save };
 }

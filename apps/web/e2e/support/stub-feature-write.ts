@@ -7,11 +7,17 @@ import type { IncomingMessage } from "node:http";
  * renommées) est lu par stub-features.ts, si bien que la liste relue après un enregistrement est à jour.
  * Les corps reçus par `submit` et les lots lus par `get` sont consultables par `/__spec-writes`.
  *
+ * Contrat 3.21.0 (TK-143) : un lot est `applied` dès qu'il est écrit en tête de travail ; `spec.head` rend alors
+ * `pending: true` (la révision est une empreinte provisoire) et `committedSha` (le dernier vrai commit) jusqu'au commit.
+ *
  * Modes (`write`) :
- * - `ok` : le lot est committed dans la réponse, l'index suit tout de suite ;
- * - `queued` : `submit` répond « en attente », `get` répond committing puis committed (2 lectures) ;
+ * - `ok` : `submit` répond `applied`, le premier `get` le rend committed ;
+ * - `applied` : `submit` répond `applied`, committed à la 3e lecture (l'indicateur montre « Synchronisation… » ~4 s) ;
+ * - `queued` : `submit` répond « en attente », `get` répond applied (1re lecture) puis committed (2e) ;
  * - `queuedForever` : le lot reste en attente (dépassement des 60 s) ;
- * - `indexLate` : committed mais l'index ne rattrape jamais la version (« Pas encore à jour ») ;
+ * - `failedAfterApplied` : le premier lot est `applied` puis `failed` à la 1re lecture (valeur retirée), les suivants
+ *   réussissent comme en mode `applied` (« Réessayer ») ; `conflictAfterApplied` : idem, mais le lot est en conflit
+ *   (F-001 a changé ailleurs dans la spec) ;
  * - `hold` : `submit` est retenu jusqu'à POST /__release (état « envoi ») ;
  * - `invalid` : 422 SPEC_INVALID avec rapport ; `provider` : 503 ; `forbidden` : 403 ;
  * - `invalid` sur une suppression (48e-2) : 422 SPEC_INVALID dont le diagnostic est une référence (« Le scénario
@@ -21,9 +27,11 @@ import type { IncomingMessage } from "node:http";
  */
 export type WriteMode =
   | "ok"
+  | "applied"
   | "queued"
   | "queuedForever"
-  | "indexLate"
+  | "failedAfterApplied"
+  | "conflictAfterApplied"
   | "hold"
   | "invalid"
   | "provider"
@@ -45,6 +53,9 @@ const SHAS = [
   "e5f60718293a4b5c6d7e8f9012345678abcdef0",
 ];
 const BATCH_ID = "01900000-0000-7000-8000-0000000000d1";
+/** Un identifiant par lot (le premier est `BATCH_ID`) : plusieurs lots appliqués se suivent chacun. */
+const batchIdOf = (index: number): string =>
+  `01900000-0000-7000-8000-${(0xd1 + index).toString(16).padStart(12, "0")}`;
 
 export interface CreatedFeature {
   specId: string;
@@ -60,6 +71,9 @@ interface Batch {
   results: Array<{ position: number; kind: string; specId: string | null }>;
   reads: number;
   body: Record<string, unknown>;
+  errorCode?: string;
+  /** État de la spec avant le lot : restauré si le lot échoue après `applied` (la valeur est retirée). */
+  before: { created: CreatedFeature[]; titles: Record<string, string>; deleted: string[] };
 }
 
 let commits = 0;
@@ -67,6 +81,7 @@ let created: CreatedFeature[] = [];
 let titles: Record<string, string> = {};
 let batches: Batch[] = [];
 let conflicted = false;
+let failedOnce = false;
 let deleted: string[] = [];
 const journal: unknown[] = [];
 
@@ -76,13 +91,23 @@ export function resetFeatureWrites(): void {
   titles = {};
   batches = [];
   conflicted = false;
+  failedOnce = false;
   deleted = [];
   tablesCreated.length = 0;
   journal.length = 0;
 }
-/** Version de la spec lue par `spec.head` et `spec.getFeature` (l'index suit les commits). */
-export const currentSha = (lateIndex = false): string =>
-  commits === 0 || lateIndex ? BASE_SHA : (SHAS[commits - 1] ?? BASE_SHA);
+/** Empreinte provisoire de la tête de travail tant que des lots appliqués attendent leur commit (ne désigne aucun commit). */
+export const PROVISIONAL_SHA = "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432";
+const committedSha = (): string => (commits === 0 ? BASE_SHA : (SHAS[commits - 1] ?? BASE_SHA));
+const hasApplied = (): boolean => batches.some((batch) => batch.status === "applied");
+/** Révision de la tête de travail lue par `spec.head` et `spec.getFeature` : l'empreinte tant qu'un lot est appliqué. */
+export const currentSha = (): string => (hasApplied() ? PROVISIONAL_SHA : committedSha());
+/** `spec.head` 3.21.0 : `pending` et `committedSha` (le dernier commit réel). */
+export const headRevision = () => ({
+  commitSha: currentSha(),
+  pending: hasApplied(),
+  committedSha: committedSha(),
+});
 /** Fonctionnalités supprimées par un lot committed ou en cours (la liste relue et la fiche ne les montrent plus). */
 export const deletedFeatures = (): string[] => deleted;
 export const createdFeatures = (): CreatedFeature[] => created;
@@ -167,19 +192,24 @@ function apply(body: Record<string, unknown>): Batch["results"] {
   return operations.map((op, position) => applyOne(op, position));
 }
 
-const batchView = (batch: Batch, mode: WriteMode) => ({
+/** Rapport d'un lot refusé : diagnostics du formulaire (échec) ou élément changé ailleurs (conflit). */
+const reportOf = (batch: Batch) => {
+  if (batch.status === "conflict") return CONFLICT_REPORT;
+  return batch.status === "failed" ? REPORT : null;
+};
+
+const batchView = (batch: Batch) => ({
   id: batch.id,
   branch: "main",
   status: batch.status,
   idempotencyKey: String(batch.body.idempotencyKey),
   baseSha: (batch.body.baseSha as string | undefined) ?? null,
   commitSha: batch.commitSha,
-  errorCode: null,
-  report: null,
+  errorCode: batch.errorCode ?? null,
+  report: reportOf(batch),
   results: batch.results,
   enqueuedAt: "2026-10-31T12:00:00.000Z",
   committedAt: batch.status === "committed" ? "2026-10-31T12:00:02.000Z" : null,
-  ...(mode === "indexLate" ? {} : {}),
 });
 
 const REPORT = {
@@ -207,6 +237,24 @@ const REPORT = {
   ],
 };
 
+/** Conflit après `applied` : F-001 a été modifiée ailleurs dans la spec. */
+const CONFLICT_REPORT = {
+  ok: false,
+  counts: { error: 1, warning: 0 },
+  truncated: false,
+  issues: [
+    {
+      rule: "structure",
+      code: "changed_elsewhere",
+      severity: "error",
+      path: ".koklo/features/F-001.yaml",
+      pointer: "",
+      entityId: "F-001",
+      message: "F-001 a changé ailleurs dans la spec.",
+    },
+  ],
+};
+
 /** Refus d'une suppression : une référence (scénario de test) empêche d'effacer la fonctionnalité. */
 const REFERENCE_REPORT = {
   ok: false,
@@ -230,6 +278,20 @@ function commit(batch: Batch): void {
   batch.status = "committed";
   batch.commitSha = SHAS[commits - 1] ?? BASE_SHA;
 }
+
+/** Le lot échoue après `applied` : la spec retrouve son état d'avant (la valeur saisie est retirée). */
+function failApplied(batch: Batch, mode: WriteMode): void {
+  const conflict = mode === "conflictAfterApplied";
+  batch.status = conflict ? "conflict" : "failed";
+  batch.errorCode = conflict ? "SPEC_BATCH_CONFLICT" : "SPEC_INVALID";
+  created = batch.before.created;
+  titles = batch.before.titles;
+  deleted = batch.before.deleted;
+  failedOnce = true;
+}
+
+/** Lectures du lot après lesquelles il est committed, selon le mode (la 1re lecture d'un lot en file l'applique). */
+const COMMIT_READS: Partial<Record<WriteMode, number>> = { applied: 3, queued: 2 };
 
 function refusal(mode: WriteMode, body: Record<string, unknown>): Reply | null {
   const op = (body.operations as Array<Record<string, unknown>> | undefined)?.[0];
@@ -271,20 +333,28 @@ function submit(body: Record<string, unknown>, h: Handlers): void {
     return;
   }
   const existing = batches.find((b) => b.body.idempotencyKey === body.idempotencyKey);
+  const before = { created: [...created], titles: { ...titles }, deleted: [...deleted] };
   const batch: Batch = existing ?? {
-    id: BATCH_ID,
+    id: batchIdOf(batches.length),
     status: "queued",
     commitSha: null,
     results: apply(body),
     reads: 0,
     body,
+    before,
   };
   if (!existing) batches.push(batch);
   const queuedMode = h.mode === "queued" || h.mode === "queuedForever";
-  if (!queuedMode && batch.status !== "committed") commit(batch);
-  const answer = reply(200, batchView(batch, h.mode));
+  if (!queuedMode && batch.status === "queued") batch.status = "applied";
+  const answer = reply(200, batchView(batch));
   if (h.mode === "hold") h.hold(() => h.send(answer));
   else h.send(answer);
+}
+
+function settleApplied(batch: Batch, mode: WriteMode): void {
+  const refusing = mode === "failedAfterApplied" || mode === "conflictAfterApplied";
+  if (refusing && !failedOnce) failApplied(batch, mode);
+  else if (batch.reads >= (COMMIT_READS[mode] ?? 1)) commit(batch);
 }
 
 function get(id: string, h: Handlers): void {
@@ -295,10 +365,9 @@ function get(id: string, h: Handlers): void {
   }
   batch.reads += 1;
   journal.push({ kind: "get", batchId: id, read: batch.reads });
-  if (h.mode === "queued" && batch.status === "queued" && batch.reads === 1)
-    batch.status = "applied";
-  else if (h.mode === "queued" && batch.reads >= 2 && batch.status !== "committed") commit(batch);
-  h.send(reply(200, batchView(batch, h.mode)));
+  if (h.mode === "queued" && batch.status === "queued") batch.status = "applied";
+  else if (batch.status === "applied") settleApplied(batch, h.mode);
+  h.send(reply(200, batchView(batch)));
 }
 
 const ROUTE = /^\/projects\/([^/]+)\/spec\/batches(?:\/([^/]+))?$/;

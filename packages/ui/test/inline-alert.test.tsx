@@ -243,6 +243,19 @@ describe("InlineAlert TK-139", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
+  it("actions : `className` d'une action s'ajoute au bouton (cible de 44 px sous md)", () => {
+    render(
+      <InlineAlert
+        variant="error"
+        icon="error"
+        actions={[{ label: "Réessayer", onClick: () => {}, className: "max-md:h-11" }]}
+      >
+        Échec
+      </InlineAlert>,
+    );
+    expect(screen.getByRole("button", { name: "Réessayer" })).toHaveClass("h-8", "max-md:h-11");
+  });
+
   it("actions : sous md la rangée passe à la ligne et les actions occupent toute la largeur sous le texte", () => {
     const { container } = render(
       <InlineAlert

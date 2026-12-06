@@ -123,18 +123,18 @@ const catchUp = async (ms = 4 * SECOND) => {
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: suite de cas, un test par comportement
 describe("Lot de suppression en attente : même backoff que l'écriture (§4.4)", () => {
-  it("première relecture 1,5 s après la réponse, puis x1,5 plafonné à 5 s ; { projectId, batchId } ; jamais un second envoi", async () => {
+  it("première relecture 300 ms après la réponse, puis x1,5, plafond 2 s ; { projectId, batchId } ; jamais un second envoi", async () => {
     submitReplies(queuedBatch({ results: deletedBatch().results }));
     await startDelete();
-    await advance(1400);
+    await advance(250);
     expect(getTimes).toHaveLength(0);
-    await advance(30 * SECOND);
-    expect(deltas(getTimes)[0]).toBeGreaterThanOrEqual(1500 - 50);
-    expect(deltas(getTimes)[0]).toBeLessThan(1500 + TOL);
+    await advance(10 * SECOND);
+    expect(deltas(getTimes)[0]).toBeGreaterThanOrEqual(300 - 50);
+    expect(deltas(getTimes)[0]).toBeLessThan(300 + TOL);
     const spacing = gaps(getTimes);
-    expect(spacing[0]).toBeGreaterThanOrEqual(2250 - 50);
-    expect(spacing[1]).toBeGreaterThanOrEqual(3375 - 50);
-    for (const gap of spacing.slice(2)) expect(gap).toBeLessThan(5000 + TOL);
+    expect(spacing[0]).toBeGreaterThanOrEqual(450 - 50);
+    expect(spacing[1]).toBeGreaterThanOrEqual(675 - 50);
+    for (const gap of spacing.slice(2)) expect(gap).toBeLessThan(2000 + TOL);
     expect(inputsOf(procedures.specBatchGet)[0]).toEqual({
       projectId: PROJECT_ID,
       batchId: BATCH_ID,
@@ -166,10 +166,10 @@ describe("Lot de suppression en attente : même backoff que l'écriture (§4.4)"
     expect(liveText()).toContain("F-001 en cours de suppression.");
     expect(steps(panel)[0]).toHaveTextContent(/Envoi.*Terminé/);
     expect(steps(panel)[1]).toHaveTextContent(/Écriture dans la spec.*En attente de son tour/);
-    expect(steps(panel)[2]).toHaveTextContent(/Mise à jour de la liste.*À faire/);
+    expect(steps(panel)).toHaveLength(2);
   });
 
-  it("committing : « Suppression en cours… » (étape 2 et région), puis committed : étape 2 terminée, version connue de l'équipe", async () => {
+  it("committing : « Suppression en cours… » (étape 2 et région), puis committed : panneau fermé, version connue de l'équipe", async () => {
     submitReplies(queuedBatch());
     getReply = () => committingBatch();
     const panel = await startDelete();
@@ -177,13 +177,11 @@ describe("Lot de suppression en attente : même backoff que l'écriture (§4.4)"
     await waitFor(() => expect(liveText()).toContain("Suppression en cours…"));
     expect(steps(panel)[1]).toHaveTextContent(/Écriture dans la spec.*Suppression en cours…/);
     getReply = () => deletedBatch();
+    indexCatchesUpAfterDelete();
     await advance(6 * SECOND);
-    await waitFor(() => expect(steps(panel)[1]).toHaveTextContent(/Terminé/));
-    expect(
-      within(panel.getByRole("list", { name: "Avancement de l'enregistrement" })).getByLabelText(
-        `Version de la spec ${NEW_SHORT_SHA}`,
-      ),
-    ).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const block = await screen.findByRole("group", { name: "Enregistrement terminé" });
+    expect(within(block).getByLabelText(`Version de la spec ${NEW_SHORT_SHA}`)).toBeVisible();
   });
 
   it("onglet masqué : relectures suspendues ; visible : reprise", async () => {
@@ -205,32 +203,19 @@ describe("Lot de suppression en attente : même backoff que l'écriture (§4.4)"
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: suite de cas, un test par comportement
 describe("Succès : la fonctionnalité disparaît de la liste relue (§4.5, §5.6)", () => {
-  it("lot déjà committed : aucune relecture du lot, étape 3 « La liste se met à jour… », spec.head relu toutes les 2 s", async () => {
+  it("lot déjà committed : aucune relecture du lot ni de spec.head, panneau fermé, « F-001 supprimée. »", async () => {
     submitReplies(deletedBatch());
-    const panel = await startDelete();
-    await waitFor(() => expect(steps(panel)[2]).toHaveTextContent(/La liste se met à jour…/));
-    expect(steps(panel)[1]).toHaveTextContent(/Terminé/);
-    expect(getTimes).toHaveLength(0);
-    const before = procedures.specHead.mock.calls.length;
-    await advance(9 * SECOND);
-    const reads = procedures.specHead.mock.calls.length - before;
-    expect(reads).toBeGreaterThanOrEqual(3);
-    expect(reads).toBeLessThanOrEqual(6);
-  });
-
-  it("tant que l'index n'a pas rattrapé le commit, la ligne reste et rien n'est annoncé comme supprimé", async () => {
-    submitReplies(deletedBatch());
+    indexCatchesUpAfterDelete();
     await startDelete();
-    await advance(6 * SECOND);
-    expect(screen.getByRole("dialog")).toBeVisible();
-    expect(liveText()).not.toContain("supprimée.");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(getTimes).toHaveLength(0);
+    expect(liveText()).toContain("F-001 supprimée.");
   });
 
   it("index à jour : panneau fermé, « F-001 supprimée. » dans la région unique, liste relue du début SANS F-001", async () => {
     submitReplies(deletedBatch());
+    indexCatchesUpAfterDelete();
     await startDelete();
-    await advance(3 * SECOND);
-    await catchUp();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(liveText()).toContain("F-001 supprimée.");
     expect(statusRegions()).toHaveLength(1);
@@ -244,8 +229,8 @@ describe("Succès : la fonctionnalité disparaît de la liste relue (§4.5, §5.
 
   it("le bloc de confirmation : version de la spec (équipe) et « Fermer » ; ni « Voir la fiche » (elle n'existe plus) ni toast", async () => {
     submitReplies(deletedBatch());
+    indexCatchesUpAfterDelete();
     await startDelete();
-    await catchUp();
     await waitFor(() => expect(liveRegion()).toHaveTextContent("F-001 supprimée."));
     // TK-94 : le bloc est affiché à côté de la région d'état (celle de la barre de compte), qui l'annonce.
     const block = await screen.findByRole("group", { name: "Enregistrement terminé" });
@@ -259,8 +244,8 @@ describe("Succès : la fonctionnalité disparaît de la liste relue (§4.5, §5.
 
   it("focus sur le titre h1 de la page (la ligne n'existe plus)", async () => {
     submitReplies(deletedBatch());
+    indexCatchesUpAfterDelete();
     await startDelete();
-    await catchUp();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() =>
       expect(screen.getByRole("heading", { level: 1, name: "Cahier fonctionnel" })).toHaveFocus(),
@@ -274,8 +259,8 @@ describe("Succès : la fonctionnalité disparaît de la liste relue (§4.5, §5.
       text: "Modifier la fonctionnalité",
     }).then((d) => within(d));
     await panel.findByDisplayValue(TITLE);
+    indexCatchesUpAfterDelete();
     await confirmDelete(panel, user());
-    await catchUp(5 * SECOND);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(new URLSearchParams(window.location.search).get("priority")).toBe("must");
     const last = inputsOf(procedures.specListFeatures).at(-1) ?? {};
@@ -298,6 +283,7 @@ describe("Succès : la fonctionnalité disparaît de la liste relue (§4.5, §5.
       text: "Modifier la fonctionnalité",
     }).then((d) => within(d));
     await panel.findByText(/Brouillon repris/);
+    indexCatchesUpAfterDelete();
     await confirmDelete(panel, user());
     await waitFor(() => expect(localStorage.getItem(draftKey(PROJECT_ID, "F-001"))).toBeNull());
     expect(readDraft(SCOPE, PROJECT_ID, "F-001")).toBeNull();
@@ -312,8 +298,8 @@ describe("Succès : la fonctionnalité disparaît de la liste relue (§4.5, §5.
       savedAt: new Date().toISOString(),
     });
     submitReplies(deletedBatch());
+    indexCatchesUpAfterDelete();
     await startDelete();
-    await catchUp();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(readDraft(SCOPE, PROJECT_ID, "new")).not.toBeNull();
   });
@@ -328,55 +314,14 @@ describe("Succès : la fonctionnalité disparaît de la liste relue (§4.5, §5.
     await waitFor(() => expect(readPending(SCOPE, PROJECT_ID)).toBeNull());
   });
 
-  it("l'index rattrape le commit mais passe en échec : phrase d'enregistrement et écran de l'index en échec", async () => {
-    submitReplies(deletedBatch());
-    await startDelete();
-    headValue = head({ commitSha: NEW_SHA, status: "failed", errorCode: "spec_too_large" });
-    await advance(5 * SECOND);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(liveText()).toContain(
-      "Votre modification a été enregistrée, mais la spec n'a pas pu être relue.",
-    );
-  });
-
   it("jamais de vocabulaire de git dans l'annonce (hors « Version de la spec » réservée à l'équipe)", async () => {
     submitReplies(deletedBatch());
+    indexCatchesUpAfterDelete();
     await startDelete();
-    await catchUp();
     await waitFor(() => expect(liveText()).toContain("F-001 supprimée."));
     expect(liveText().replace(/Version de la spec \S+/g, "")).not.toMatch(
       /\blot\b|commit|branche|\bSHA\b|idempoten|payload/i,
     );
-  });
-});
-
-describe("Index en retard (§4.6)", () => {
-  it("après 30 s : « Pas encore à jour », phrase rassurante, « Actualiser la liste » ; la ligne reste tant que l'index n'a pas suivi", async () => {
-    submitReplies(deletedBatch());
-    const panel = await startDelete();
-    await advance(31 * SECOND);
-    await waitFor(() => expect(steps(panel)[2]).toHaveTextContent(/Pas encore à jour/));
-    expect(
-      panel.getByText(
-        "Votre modification est enregistrée. La liste se mettra à jour dans un instant.",
-      ),
-    ).toBeVisible();
-    expect(panel.queryByRole("alert")).toBeNull();
-    await closePanel(panel, user());
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByRole("link", { name: TITLE })).toBeVisible();
-  });
-
-  it("fermé en état « pas encore à jour » : la page relit encore, puis « F-001 supprimée. » et la ligne disparaît", async () => {
-    submitReplies(deletedBatch());
-    const panel = await startDelete();
-    await advance(31 * SECOND);
-    await closePanel(panel, user());
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await advance(20 * SECOND);
-    await catchUp(6 * SECOND);
-    await waitFor(() => expect(liveText()).toContain("F-001 supprimée."));
-    expect(screen.queryByRole("link", { name: TITLE })).toBeNull();
   });
 });
 
@@ -618,8 +563,8 @@ describe("Suivi par la page, formulaire fermé (§5.7)", () => {
 
   it("seules les deux autres lignes restent dans la liste relue", async () => {
     submitReplies(deletedBatch());
+    indexCatchesUpAfterDelete();
     await startDelete();
-    await catchUp();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const table = await findNamed("list", "Fonctionnalités", {
       text: "Tableau kanban",
