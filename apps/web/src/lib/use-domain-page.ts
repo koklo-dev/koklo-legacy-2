@@ -67,10 +67,10 @@ function useSavedSync(
 ) {
   const queryClient = useQueryClient();
   const done = useRef<string | null>(null);
-  const { saved } = write;
+  const { saved, batchId } = write;
   useEffect(() => {
-    if (!saved?.commitSha || formOpen) return;
-    const key = `${saved.meta.target}:${saved.commitSha}`;
+    if (!saved || formOpen) return;
+    const key = `${saved.meta.target}:${batchId}`;
     if (done.current === key) return;
     done.current = key;
     const specId = saved.meta.kind === "delete" ? undefined : saved.meta.specId;
@@ -85,7 +85,7 @@ function useSavedSync(
         : null;
       (edit ?? titleRef.current)?.focus();
     });
-  }, [saved, formOpen, queryClient, titleRef]);
+  }, [saved, batchId, formOpen, queryClient, titleRef]);
 }
 
 /** Ce que la liste dit d'elle-même : texte de recherche annoncé après la frappe, barre de compte. */

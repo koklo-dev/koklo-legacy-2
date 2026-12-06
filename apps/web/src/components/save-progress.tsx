@@ -1,7 +1,7 @@
 import { Icon, type IconName } from "@koklo/ui";
 import { type FeatureWrite, WRITTEN_PHASES } from "../lib/use-feature-submit.ts";
 
-type StepStatus = "todo" | "doing" | "done" | "failed" | "late";
+type StepStatus = "todo" | "doing" | "done" | "failed";
 interface Step {
   label: string;
   status: StepStatus;
@@ -13,14 +13,12 @@ const ICONS: Record<StepStatus, IconName> = {
   doing: "play_circle",
   done: "check_circle",
   failed: "warning",
-  late: "schedule",
 };
 const TEXTS: Record<StepStatus, string> = {
   todo: "À faire",
   doing: "En cours…",
   done: "Terminé",
   failed: "Non enregistré",
-  late: "Pas encore à jour",
 };
 
 const step = (label: string, status: StepStatus, text = TEXTS[status]): Step => ({
@@ -34,7 +32,7 @@ function writeStep(write: FeatureWrite): Step {
   const failedInBatch = write.phase === "failed" && write.failure?.source === "batch";
   if (failedInBatch) return step(label, "failed");
   if (write.phase === "tracking") {
-    return write.batch?.status === "committing" || write.batch?.status === "applied"
+    return write.batch?.status === "committing"
       ? step(
           label,
           "doing",
@@ -45,19 +43,14 @@ function writeStep(write: FeatureWrite): Step {
   return WRITTEN_PHASES.includes(write.phase) ? step(label, "done") : step(label, "todo");
 }
 
-/** Les trois étapes d'un enregistrement d'après l'état de l'écriture (S-feature-form §4.4). */
+/** Les deux étapes d'un enregistrement d'après l'état de l'écriture : Envoi, puis Écriture dans la spec (TK-144). */
 function stepsOf(write: FeatureWrite): Step[] {
   const sendFailed = write.phase === "failed" && write.failure?.source === "submit";
-  const list = step("Mise à jour de la liste", "todo");
-  let index = list;
-  if (write.phase === "indexing") index = step(list.label, "doing", "La liste se met à jour…");
-  if (write.phase === "late") index = step(list.label, "late");
-  if (write.phase === "saved") index = step(list.label, "done");
   const send =
     write.phase === "sending"
       ? step("Envoi", "doing")
       : step("Envoi", sendFailed ? "failed" : "done");
-  return [send, writeStep(write), index];
+  return [send, writeStep(write)];
 }
 
 /** Indicateur d'avancement : icône et texte à chaque étape (jamais la couleur seule). */

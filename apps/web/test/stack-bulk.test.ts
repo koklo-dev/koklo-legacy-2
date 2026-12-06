@@ -186,11 +186,8 @@ describe("textes à nombre", () => {
   });
 
   it("avis de la page : « N choix enregistrés. »", () => {
-    expect(confirmationText(META, false)).toBe("2 choix enregistrés.");
-    expect(confirmationText({ ...META, count: 1 }, false)).toBe("1 choix enregistré.");
-    expect(confirmationText(META, true)).toBe(
-      "Votre modification a été enregistrée, mais la spec n'a pas pu être relue.",
-    );
+    expect(confirmationText(META)).toBe("2 choix enregistrés.");
+    expect(confirmationText({ ...META, count: 1 })).toBe("1 choix enregistré.");
   });
 });
 

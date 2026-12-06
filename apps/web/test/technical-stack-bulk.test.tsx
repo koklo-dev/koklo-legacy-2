@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { savePending } from "../src/lib/feature-draft.ts";
 import {
   advance,
+  appliedBatch,
   batch,
   conflictBatch,
   NEW_SHA,
@@ -383,7 +384,6 @@ describe("C7 : refus de version", () => {
   });
 });
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: suite de cas, un test par comportement
 describe("C8 : envoi en cours et index en retard", () => {
   it("commandes désactivées pendant l'envoi, un seul appel", async () => {
     await openSheet();
@@ -422,12 +422,11 @@ describe("C8 : envoi en cours et index en retard", () => {
     );
   });
 
-  it("écriture en cours puis index en retard : entrée désactivée avec sa raison, puis réactivée", async () => {
+  it("écriture en cours : entrée désactivée avec sa raison ; une fois appliquée, réactivée sans attendre l'index", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     serveTechnical("owner", { choices: TWO_OPEN });
-    let indexed = head();
-    procedures.specHead.mockImplementation(async () => indexed);
+    procedures.specHead.mockImplementation(async () => head());
     procedures.specTechnicalStackChoose.mockResolvedValue(queuedBatch());
     procedures.specBatchGet.mockResolvedValue(queuedBatch());
     renderTechnical();
@@ -435,13 +434,8 @@ describe("C8 : envoi en cours et index en retard", () => {
     await user.click(await screen.findByRole("button", { name: "Choisir Stripe" }));
     await waitFor(async () => expect(await entry()).toBeDisabled());
     expect(await entry()).toHaveAccessibleDescription(BUSY);
-    procedures.specBatchGet.mockResolvedValue(batch());
-    await advance(5 * SECOND);
-    await advance(35 * SECOND);
-    expect(await entry()).toBeDisabled();
-    expect(await entry()).toHaveAccessibleDescription(BEHIND);
-    indexed = head({ commitSha: NEW_SHA });
-    await advance(6 * SECOND);
+    procedures.specBatchGet.mockResolvedValue(appliedBatch());
+    await advance(3 * SECOND);
     await waitFor(async () => expect(await entry()).toBeEnabled());
     expect(screen.queryByText(BEHIND)).toBeNull();
   });

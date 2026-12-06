@@ -317,7 +317,7 @@ function Body<V, T extends Type, I extends Values>(body: BodyProps<V, T, I>) {
       {...frameOf(config, props, item?.values.filePath)}
       dirty={model.dirty}
       saving={readOnly}
-      saveDisabled={Boolean(reason) || (mine && write.phase === "late")}
+      saveDisabled={Boolean(reason)}
       onSave={model.save}
       onClose={props.onClose}
       onOpenAutoFocus={(event) => {

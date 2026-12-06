@@ -1,12 +1,27 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
-import { createRef } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { createRef, type ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ArchitectureHeader } from "../src/components/architecture-header.tsx";
+import { DataHeader } from "../src/components/data-header.tsx";
 import { FeaturesHeader } from "../src/components/features-header.tsx";
+import { SecurityHeader } from "../src/components/security-header.tsx";
+import { TechnicalHeader } from "../src/components/technical-header.tsx";
 import { readFeaturesTab } from "../src/lib/features-tab.ts";
+import { procedures, resetWebMocks } from "./support/web-mocks.ts";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useRouter: () => ({ replace: vi.fn() }),
+}));
+vi.mock("../src/lib/auth-client.ts", async () => ({
+  authClient: (await import("./support/web-mocks.ts")).authClient,
+}));
+vi.mock("../src/lib/orpc.ts", async () => ({
+  orpc: (await import("./support/web-mocks.ts")).orpc,
+}));
 
 /** TK-88 (C5, C10) : ProjectHeader sur Cahier fonctionnel ; plus de fil d'Ariane v1. */
 const ID = "7d1f6c1e-0b0a-4c55-9d63-1d2f7d6a1b01";
@@ -20,17 +35,19 @@ const HEAD = {
 describe("FeaturesHeader (Spec · Fonctionnel)", () => {
   const renderHeader = (over: Partial<Parameters<typeof FeaturesHeader>[0]> = {}) =>
     render(
-      <FeaturesHeader
-        projectId={ID}
-        name="Portail"
-        titleRef={createRef()}
-        summary="12 fonctionnalités"
-        tabCount={{ value: 12 }}
-        tab="features"
-        head={HEAD}
-        team
-        {...over}
-      />,
+      <QueryClientProvider client={new QueryClient()}>
+        <FeaturesHeader
+          projectId={ID}
+          name="Portail"
+          titleRef={createRef()}
+          summary="12 fonctionnalités"
+          tabCount={{ value: 12 }}
+          tab="features"
+          head={HEAD}
+          team
+          {...over}
+        />
+      </QueryClientProvider>,
     );
 
   it("ligne 1 : Portail / Spec / Fonctionnel, le nom du projet est un lien", () => {
@@ -217,5 +234,57 @@ describe("retraits v1 (C10)", () => {
         ),
       );
     expect(offenders).toEqual([]);
+  });
+});
+
+/** TK-144 (B901, B906) : l'indicateur de synchronisation et la version affichée des cinq en-têtes de spec. */
+describe("indicateur de synchronisation et version des en-têtes de spec", () => {
+  const COMMITTED = "c0ffee0123456789abcdef0123456789abcdef01";
+  const PENDING_HEAD = { ...HEAD, pending: true, committedSha: COMMITTED };
+  const common = { projectId: ID, name: "Portail", titleRef: createRef<HTMLHeadingElement>() };
+  const headers = (head: typeof PENDING_HEAD | typeof HEAD | undefined, team = true) => ({
+    Fonctionnel: <FeaturesHeader {...common} tab="features" head={head} team={team} />,
+    Données: <DataHeader {...common} reviewing={false} tab="tables" head={head} team={team} />,
+    Architecture: (
+      <ArchitectureHeader {...common} reviewing={false} tab="schema" head={head} team={team} />
+    ),
+    Technique: <TechnicalHeader {...common} reviewing={false} tab="stack" head={head} />,
+    Sécurité: <SecurityHeader {...common} tabs={[]} head={head} />,
+  });
+  const mount = (node: ReactNode) =>
+    render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
+
+  beforeEach(() => {
+    resetWebMocks();
+    procedures.specHead.mockResolvedValue({ ...HEAD, status: "ready", pending: false });
+  });
+
+  for (const name of ["Fonctionnel", "Données", "Architecture", "Technique", "Sécurité"] as const) {
+    it(`${name} : l'indicateur « À jour » est dans l'en-tête de l'équipe`, async () => {
+      mount(headers(HEAD)[name]);
+      expect(await screen.findByText("À jour")).toBeInTheDocument();
+    });
+
+    it(`${name} : tant que des lots attendent leur commit, la version est committedSha`, async () => {
+      mount(headers(PENDING_HEAD)[name]);
+      expect(await screen.findByText(COMMITTED.slice(0, 7))).toBeInTheDocument();
+      expect(screen.queryByText(HEAD.commitSha.slice(0, 7))).toBeNull();
+    });
+  }
+
+  it("pending et committedSha nul : aucune version, ni la révision provisoire", () => {
+    mount(headers({ ...HEAD, pending: true, committedSha: null } as never).Fonctionnel);
+    expect(screen.queryByText(HEAD.commitSha.slice(0, 7))).toBeNull();
+  });
+
+  it("jamais de lien sur une version (révision provisoire non liée)", () => {
+    mount(headers(PENDING_HEAD).Fonctionnel);
+    expect(screen.queryByRole("link", { name: new RegExp(COMMITTED.slice(0, 7)) })).toBeNull();
+  });
+
+  it("client (team faux) : ni version ni indicateur", () => {
+    mount(headers(HEAD, false).Fonctionnel);
+    expect(screen.queryByText("À jour")).toBeNull();
+    expect(screen.queryByText(HEAD.commitSha.slice(0, 7))).toBeNull();
   });
 });

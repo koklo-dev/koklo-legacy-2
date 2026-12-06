@@ -67,6 +67,8 @@ export type InlineAlertAction = {
   disabled?: boolean;
   /** Bouton contour sur `--background`, sans la couleur d'un ton coloré (maquette 15 l.143, `btnSs`). */
   neutral?: true;
+  /** Classes ajoutées au bouton (cible tactile de 44 px sous 768 px : `max-md:h-11`). */
+  className?: string;
 };
 
 /** Apparence d'un bouton de `actions` selon l'action et le ton de l'alerte. */
@@ -74,6 +76,10 @@ function actionLook({ primary, neutral }: InlineAlertAction, tone: InlineAlertVa
   if (primary) return { variant: "default" } as const;
   if (neutral) return { variant: "outline", className: "bg-background text-foreground" } as const;
   return { variant: NEUTRAL_TONES.has(tone) ? "outline" : "inherit" } as const;
+}
+
+function withClassName<T extends { className?: string }>(look: T, extra: string | undefined): T {
+  return extra ? { ...look, className: cn(look.className, extra) } : look;
 }
 
 type Common = Omit<HTMLAttributes<HTMLDivElement>, "role" | "children"> & {
@@ -166,7 +172,7 @@ export function InlineAlert({
               <Button
                 key={item.label}
                 size="sm"
-                {...actionLook(item, variant)}
+                {...withClassName(actionLook(item, variant), item.className)}
                 onClick={item.onClick}
                 disabled={item.disabled === true}
               >

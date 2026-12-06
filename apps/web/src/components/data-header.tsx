@@ -9,7 +9,8 @@ import type { ReactNode, Ref } from "react";
 import { DATA_TAB_ICONS, DATA_TAB_LABELS, type DataTab, visibleDataTabs } from "../lib/data-tab.ts";
 import type { HeaderTabCount } from "../lib/features-header-state.ts";
 import { projectPath, specPath } from "../lib/shell-routes.ts";
-import { ageOf } from "../lib/spec-age.ts";
+import type { HeaderHead } from "../lib/spec-age.ts";
+import { syncHeaderProps } from "./project-sync-status.tsx";
 import { ShellLink } from "./shell-link.tsx";
 
 type TabCounts = Partial<Record<DataTab, HeaderTabCount>>;
@@ -66,7 +67,7 @@ export function DataHeader({
   tabCounts?: TabCounts | undefined;
   reviewing: boolean;
   tab: DataTab;
-  head: { commitSha: string; indexedAt: string } | undefined;
+  head: HeaderHead | undefined;
   team: boolean;
 }) {
   return (
@@ -88,9 +89,7 @@ export function DataHeader({
           }
         : {})}
       {...(summary ? { summary, summaryOwnLine: true } : {})}
-      {...(team && head
-        ? { sha: { value: head.commitSha.slice(0, 7), age: ageOf(head.indexedAt) } }
-        : {})}
+      {...syncHeaderProps(projectId, head, team)}
       {...(secondaryActions ? { secondaryActions } : {})}
       {...(primaryAction ? { primaryAction } : {})}
       tabs={tabsOf(projectId, tab, tabCounts ?? {}, reviewing)}

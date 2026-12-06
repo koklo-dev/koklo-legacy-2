@@ -15,7 +15,8 @@ import {
   visibleSecurityTabs,
 } from "../lib/security-tab.ts";
 import { projectPath, specPath } from "../lib/shell-routes.ts";
-import { ageOf } from "../lib/spec-age.ts";
+import type { HeaderHead } from "../lib/spec-age.ts";
+import { syncHeaderProps } from "./project-sync-status.tsx";
 import { ShellLink } from "./shell-link.tsx";
 
 type TabCounts = Partial<Record<SecurityTab, HeaderTabCount>>;
@@ -73,7 +74,7 @@ export function SecurityHeader({
   actions?: ReactNode;
   tabs: ProjectHeaderTab[];
   /** Absent pour le client : ni SHA ni âge. */
-  head?: { commitSha: string; indexedAt: string } | undefined;
+  head?: HeaderHead | undefined;
 }) {
   return (
     <ProjectHeader
@@ -95,7 +96,7 @@ export function SecurityHeader({
         : {})}
       {...(summary ? { summary, summaryOwnLine: true } : {})}
       {...(summaryId ? { summaryId } : {})}
-      {...(head ? { sha: { value: head.commitSha.slice(0, 7), age: ageOf(head.indexedAt) } } : {})}
+      {...syncHeaderProps(projectId, head, Boolean(head))}
       {...(actions ? { secondaryActions: actions } : {})}
       tabs={tabs}
       tabsLabel={TABS_LABEL}

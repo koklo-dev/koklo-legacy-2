@@ -8,7 +8,7 @@ import {
 import type { ReactNode, Ref } from "react";
 import type { HeaderTabCount } from "../lib/features-header-state.ts";
 import { projectPath, specPath } from "../lib/shell-routes.ts";
-import { ageOf } from "../lib/spec-age.ts";
+import type { HeaderHead } from "../lib/spec-age.ts";
 import { TECHNICAL_TITLE } from "../lib/technical-labels.ts";
 import {
   TECHNICAL_TAB_ICONS,
@@ -16,6 +16,7 @@ import {
   type TechnicalTab,
   visibleTechnicalTabs,
 } from "../lib/technical-tab.ts";
+import { syncHeaderProps } from "./project-sync-status.tsx";
 import { ShellLink } from "./shell-link.tsx";
 
 type TabCounts = Partial<Record<TechnicalTab, HeaderTabCount>>;
@@ -73,7 +74,7 @@ export function TechnicalHeader({
   reviewing: boolean;
   tab: TechnicalTab;
   /** Absent pour le client : ni SHA ni âge. */
-  head?: { commitSha: string; indexedAt: string } | undefined;
+  head?: HeaderHead | undefined;
 }) {
   return (
     <ProjectHeader
@@ -95,7 +96,7 @@ export function TechnicalHeader({
         : {})}
       {...(summary ? { summary, summaryOwnLine: true } : {})}
       {...(summaryId ? { summaryId } : {})}
-      {...(head ? { sha: { value: head.commitSha.slice(0, 7), age: ageOf(head.indexedAt) } } : {})}
+      {...syncHeaderProps(projectId, head, Boolean(head))}
       {...(secondaryActions ? { secondaryActions } : {})}
       tabs={tabsOf(projectId, tab, tabCounts ?? {}, reviewing)}
       tabsLabel="Sections du cahier technique"

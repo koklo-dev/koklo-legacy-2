@@ -1,5 +1,5 @@
 <!-- Copie de koklo-new/cadrage/koklo-design-v0.1.md (source), aussi dans MyVault/koklo-v2/design.md. Mettre à jour la source puis recopier. v2 (TK-87) écrite d'abord ici : recopie vers les deux autres emplacements à faire par l'orchestrateur (docs/refonte/questions.md C5). -->
-# Koklo : design (v2.41)
+# Koklo : design (v2.45)
 
 Décisions d'identité visuelle et d'interface de la plateforme Koklo (livraison produit de A à Z, web app + CLI). Document vivant : chaque décision porte son état (**retenu**, **à confirmer**, **écarté**).
 
@@ -365,6 +365,7 @@ Galerie : `/dev/ui`, sections « Listes · A » (listes longues, id `dev-ui-list
 | `AvatarGroup` | `Avatar` 28 chevauchés de -8 (24 chevauchés de -6), bordure 2 `--background`, ton `warning` pour le client, `soft` pour les autres personnes. |
 | `AppShell defaultCollapsed` | Rail de 64 par défaut sur l'espace Idée, la valeur mémorisée reste prioritaire. |
 | `PageNavItem`, `PageStatus pill`, `ProseInvite`, `ProsePath`, `ProjectHeader meta` | Ligne de page (34, icône d'état, titre numéroté, « requise », nom accessible tiré du contenu (icône d'état, titre numéroté, « requise »)), pastille `soft` d'état du document, invite « Écrire, ou taper « / » », chemin mono 12, information à droite de l'emplacement (état d'enregistrement). Jetons `--text-prose-title-size` 28, `--text-prose-heading-size` 18, `--text-prose-body-size` 15 (interligne 1,65). |
+| `SyncStatus`, `ProjectHeader sync` | Indicateur d'écriture différée (§5.32, TK-144) : ligne `text-meta`, icône 16 + libellé, quatre états (`saved`, `syncing`, `synced`, `failed`), annonce polie ; la prop `sync` le place à gauche de la version. |
 
 Galerie : `/dev/ui`, section « 12. Espace Idée » (id `dev-ui-idea`). Sous 1024 px l'arborescence devient un menu déroulant (pas de glisser tactile).
 
@@ -715,6 +716,18 @@ Composants existants seulement : aucun ajout à `packages/ui`.
 | Acceptation groupée | « Accepter les N recommandés » (`done_all`) sous le bandeau à partir de 2 ; au-delà de 30 choix, groupes par couche |
 | Messages | « Cochez une option avant d'accepter ce choix. » (`role="alert"`) ; cahier validé : avertissement de §5.27 ; échec d'écriture : comme « Choisir » |
 
+### 5.32 Écriture différée : indicateur de synchronisation et bandeau d'échec (v2.45, TK-144, sans maquette, B901 à B907)
+
+Un seul composant ajouté à `packages/ui` : `SyncStatus`, variante de la ligne `meta` de `ProjectHeader` (famille de `ShaInfo`, même gabarit). Le bandeau d'échec réutilise `InlineAlert`, la valeur en attente la pastille `Pill`.
+
+| Élément | Règle |
+|---|---|
+| `SyncStatus` | Ligne `text-meta` (13 px) `--muted-foreground`, icône de 16 px + libellé, `aria-live="polite"` (pas de `role="status"` : l'écran n'en garde qu'un). `state` : `saved` « Enregistré » (`cloud_done`), `syncing` « Synchronisation avec GitHub… » (`sync`, rotation sous `motion-safe` seulement), `synced` « À jour » (`cloud_done`), `failed` « Non enregistré » (`sync_problem`, texte `--destructive`). Icône `aria-hidden`, libellé toujours écrit, jamais tronqué (la ligne passe à la suivante sous 768 px). |
+| `ProjectHeader sync` | Nouvelle prop : l'indicateur se place à gauche de la version (`ShaInfo`) dans la rangée de droite de l'emplacement ; sous 768 px il passe sous l'emplacement, avant la version. `meta` garde son rôle (l'Idée). |
+| Bandeau d'échec | `InlineAlert` `error` (`role="alert"`), icône `sync_problem`, titre 600 « N modification(s) n'ont pas pu être enregistrée(s) », liste `ul` (identifiant, titre, motif ; conflit : « a changé ailleurs dans la spec »), phrase « Les valeurs ont été retirées de la spec. », actions « Réessayer » (primaire) et « Annuler ». Sous 768 px les actions passent sous le texte (44 px). Placé en haut du contenu des écrans de la spec. |
+| Valeur en attente | Ligne de la liste des fonctionnalités avec la valeur saisie et une `Pill xs muted` « Enregistrement… » jusqu'à `applied` ; aucune action sur place sur cette ligne pendant ce temps. |
+| Confirmation | « Version de la spec abc1234 » seulement pour un lot `committed` ; jamais une révision provisoire (`spec.head.pending`). |
+
 ## 6. Écrans maquettés
 
 | Écran | État |
@@ -806,3 +819,4 @@ Les écrans des lots suivants de la refonte sont maquettés dans `docs/refonte/m
 | 01/12/2026 | v2.42 (TK-115e, sans maquette, B865 à B869) : §5.30 option retenue d'un choix de stack en relecture ; aucun composant ajouté à `packages/ui` |
 | 01/12/2026 | v2.43 (TK-115f, sans maquette, B870 à B873) : §5.31 accès à la relecture sur les écrans de la spec et relecture des choix enregistrés ; aucun composant ajouté à `packages/ui` |
 | 01/12/2026 | v2.44 (TK-115g, B874) : §5.30 comparaison en tableau dans la relecture d'un choix ; aucun composant ajouté à `packages/ui` |
+| 06/12/2026 | v2.45 (TK-144, sans maquette, B901 à B907) : §5.32 indicateur de synchronisation et bandeau d'échec de l'écriture différée ; composant ajouté à `packages/ui` : `SyncStatus` (variante de la ligne `meta`), prop `sync` de `ProjectHeader` |

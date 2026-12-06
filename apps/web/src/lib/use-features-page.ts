@@ -163,12 +163,12 @@ function useSavedFocus(
   titleRef: RefObject<HTMLHeadingElement | null>,
 ): void {
   const done = useRef<string | null>(null);
-  const { saved } = write;
+  const { saved, batchId } = write;
   const specId = saved?.meta.specId;
   const rowShown = items.some((item) => item.specId === specId);
   useEffect(() => {
     if (!saved?.placement || formOpen) return;
-    const key = `${saved.meta.target}:${saved.commitSha}`;
+    const key = `${saved.meta.target}:${batchId}`;
     const toRow = saved.placement === "row";
     if (done.current === key || (toRow && !rowShown)) return;
     const link = toRow
@@ -176,7 +176,7 @@ function useSavedFocus(
       : null;
     (link ?? titleRef.current)?.focus();
     done.current = key;
-  }, [saved, formOpen, rowShown, specId, titleRef]);
+  }, [saved, batchId, formOpen, rowShown, specId, titleRef]);
 }
 
 export type FeaturesPageModel = ReturnType<typeof useFeaturesPage>;

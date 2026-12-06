@@ -1,8 +1,15 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
+import { resetWrittenMarks } from "../src/lib/feature-draft.ts";
+import { resetSyncStores } from "../src/lib/sync-registry.ts";
 
-afterEach(() => cleanup());
+// Le suivi des lots appliqués est un état de module : il ne doit pas passer d'un test au suivant.
+afterEach(() => {
+  cleanup();
+  resetSyncStores();
+  resetWrittenMarks();
+});
 
 // Délai d'attente par défaut de waitFor / findBy* (1 s dans Testing Library) : sur un runner saturé, un
 // premier rendu peut le dépasser sans qu'aucune assertion soit en cause. Une attente réussie n'est pas

@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { DocumentWriting } from "../components/spec-document-tab.tsx";
 import { buildSubmitInput } from "./feature-operation.ts";
 import { sectionOperation } from "./section-edit.ts";
-import { BULK_BEHIND, BULK_BUSY } from "./technical-labels.ts";
+import { BULK_BUSY } from "./technical-labels.ts";
 
 let lastOwner = 4_400;
 
@@ -24,7 +24,6 @@ export function useSectionSave(writing: DocumentWriting, { specId, title, commit
   const mine = write.meta?.owner === owner;
   let blocked: string | null = null;
   if (!mine && write.busy) blocked = BULK_BUSY;
-  else if (!mine && write.behind) blocked = BULK_BEHIND;
   const save = (markdown: string) => {
     if (!head) return;
     const base = {
@@ -53,6 +52,6 @@ export function useSectionSave(writing: DocumentWriting, { specId, title, commit
     save,
     blocked,
     saved: mine && write.phase === "saved",
-    saving: mine && (write.busy || write.phase === "late"),
+    saving: mine && write.busy,
   };
 }

@@ -1,7 +1,7 @@
 ---
 id: S-features
 titre: Fonctionnalités d'un projet (lecture seule)
-version: 2.1
+version: 2.2
 ---
 > **TK-102** : cet écran est l'onglet Fonctionnalités de [S-spec-functional](S-spec-functional.md), qui porte la page, ses états et la fiche ancrée (§3.4 ci-dessous est remplacé par elle).
 
@@ -252,3 +252,4 @@ L'axe des e2e est exécuté avec les étiquettes WCAG (`wcag2a`, `wcag2aa`, `wca
 | 1.9 | 2026-11-08 | TK-141 | Reprise sur les bases (planches 10 et 12) : lignes en `ListRow` (`IdTag`, sous-titre « N critères », priorité avant le statut), recherche sans résultat en `EmptyState inline` avec « 0 résultat pour « … » ». Détail : `.workflow/TK-141/00-fiche.md` |
 | 2.0 | 2026-11-11 | TK-99b | Propositions de l'agent sur le Fonctionnel : bouton (5 états), modale, relecture et relecture en volume (§9a), décisions lues et écrites côté serveur. Le bouton suit la maquette 21 (`--primary`) plutôt que le contour de la maquette 10 (B319). Détail : `.workflow/TK-99b/00-fiche.md` |
 | 2.1 | 2026-11-12 | TK-102 | Devient l'onglet Fonctionnalités de S-spec-functional (page, états Prêt / Génération / Relecture, `SpecCollection` à fiche ancrée, validation par ligne, filtre Validation) ; la fiche modale de §3.4 est remplacée par la fiche ancrée. Le reste (états de lecture, index, dépôt) est inchangé. |
+| 2.2 | 2026-12-06 | TK-144 | Écriture différée : `SyncStatus` (« Enregistré », « Synchronisation avec GitHub… », « À jour », « Non enregistré ») dans l'en-tête ; bandeau d'échec en haut de la liste ; ligne modifiée ou créée affichée avec « Enregistrement… » jusqu'à `applied` ; plus d'avis « Pas encore à jour » ni d'actions désactivées (B901 à B907). |

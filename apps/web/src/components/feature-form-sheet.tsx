@@ -221,7 +221,7 @@ function FormBody(props: BodyProps) {
       {...frame(props, item?.values.filePath)}
       dirty={model.dirty && !(model.mine && write.phase !== "idle" && write.phase !== "failed")}
       saving={readOnly}
-      saveDisabled={Boolean(reason) || (model.mine && write.phase === "late")}
+      saveDisabled={Boolean(reason)}
       saveDescribedBy={reason ? REASON_ID : undefined}
       onSave={model.save}
       onClose={close}

@@ -46,6 +46,9 @@ export const batch = (over: Record<string, unknown> = {}) => ({
 });
 export const queuedBatch = (over: Record<string, unknown> = {}) =>
   batch({ status: "queued", commitSha: null, committedAt: null, ...over });
+/** Lot écrit en tête de travail, commit à venir (contrat 3.21.0) : un succès pour l'écran. */
+export const appliedBatch = (over: Record<string, unknown> = {}) =>
+  batch({ status: "applied", commitSha: null, committedAt: null, ...over });
 export const committingBatch = () => queuedBatch({ status: "committing" });
 export const updatedBatch = (specId = "F-001", over: Record<string, unknown> = {}) =>
   batch({

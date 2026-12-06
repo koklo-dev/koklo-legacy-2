@@ -14,7 +14,8 @@ import {
 } from "../lib/architecture-tab.ts";
 import type { HeaderTabCount } from "../lib/features-header-state.ts";
 import { projectPath, specPath } from "../lib/shell-routes.ts";
-import { ageOf } from "../lib/spec-age.ts";
+import type { HeaderHead } from "../lib/spec-age.ts";
+import { syncHeaderProps } from "./project-sync-status.tsx";
 import { ShellLink } from "./shell-link.tsx";
 
 type TabCounts = Partial<Record<ArchitectureTab, HeaderTabCount>>;
@@ -79,7 +80,7 @@ export function ArchitectureHeader({
   tabCounts?: TabCounts | undefined;
   reviewing: boolean;
   tab: ArchitectureTab;
-  head: { commitSha: string; indexedAt: string } | undefined;
+  head: HeaderHead | undefined;
   team: boolean;
   /** Vue client : sans l'onglet Document. */
   client?: boolean;
@@ -103,9 +104,7 @@ export function ArchitectureHeader({
           }
         : {})}
       {...(summary ? { summary, summaryOwnLine: true } : {})}
-      {...(team && head
-        ? { sha: { value: head.commitSha.slice(0, 7), age: ageOf(head.indexedAt) } }
-        : {})}
+      {...syncHeaderProps(projectId, head, team)}
       {...(secondaryActions ? { secondaryActions } : {})}
       tabs={tabsOf(projectId, tab, tabCounts ?? {}, reviewing, client)}
       tabsLabel="Sections de l'architecture"

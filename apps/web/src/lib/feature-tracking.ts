@@ -1,15 +1,15 @@
-/** Bornes et rythme du suivi d'un enregistrement (S-feature-form §4.4, §4.5). */
-export const FIRST_POLL_MS = 1500;
+/** Bornes et rythme du suivi d'un lot encore en file (TK-144) : l'index n'est plus attendu. */
+export const FIRST_POLL_MS = 300;
 export const POLL_FACTOR = 1.5;
-export const POLL_MAX_MS = 5000;
+export const POLL_MAX_MS = 2000;
 export const TRACKING_LIMIT_MS = 60_000;
-export const INDEX_POLL_MS = 2000;
-export const INDEX_LIMIT_MS = 30_000;
-/** Liste « pas encore à jour » : la page relit encore `spec.head` toutes les 5 s, 2 minutes au plus (S-features 4.5). */
-export const LATE_POLL_MS = 5000;
-export const LATE_LIMIT_MS = 120_000;
+/** Indicateur de synchronisation : relecture d'un lot appliqué et de `spec.head`, 5 minutes au plus par lot. */
+export const SYNC_POLL_MS = 2000;
+export const SYNC_LIMIT_MS = 300_000;
+/** Durée d'affichage de « Enregistré » avant « Synchronisation avec GitHub… ». */
+export const SAVED_DWELL_MS = 2000;
 
-/** Délai avant la relecture n° `attempt` (0 = la première) : 1,5 s, ×1,5, plafonné à 5 s. */
+/** Délai avant la relecture n° `attempt` (0 = la première) : 300 ms, ×1,5, plafonné à 2 s. */
 export function pollDelay(attempt: number): number {
   return Math.min(FIRST_POLL_MS * POLL_FACTOR ** attempt, POLL_MAX_MS);
 }

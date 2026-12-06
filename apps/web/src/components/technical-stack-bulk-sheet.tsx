@@ -106,7 +106,7 @@ function useBulkForm({ projectId, head, bulk, write }: StackBulkSheetProps) {
   const reason = reasonOf({
     sending,
     busy: write.busy,
-    behind: write.behind || head.status !== "ready",
+    behind: head.status !== "ready",
     count: list.complete ? operations.length : null,
   });
   const disabled = Boolean(reason) || !list.complete || failed || sending;
@@ -262,7 +262,9 @@ export function TechnicalStackBulkSheet(props: StackBulkSheetProps) {
       onCloseAutoFocus={(event) => {
         event.preventDefault();
         const entry = document.getElementById(ENTRY_ID) as HTMLButtonElement | null;
-        (entry && !entry.disabled ? entry : titleRef.current)?.focus();
+        // Lot écrit : la page reprend la main, le focus va au titre (l'écriture n'attend plus l'index).
+        const toTitle = write.phase === "saved" || !entry || entry.disabled;
+        (toTitle ? titleRef.current : entry)?.focus();
       }}
     >
       <Body form={form} write={write} />

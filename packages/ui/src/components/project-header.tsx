@@ -24,6 +24,8 @@ export interface ProjectHeaderProps {
   sha?: { value: string; age?: string };
   /** Information à droite de l'emplacement (ex. état d'enregistrement) ; remplace `sha` quand les deux sont donnés. */
   meta?: ReactNode;
+  /** Équipe seulement : indicateur d'écriture différée (`SyncStatus`), avant `meta` ou `sha` (DESIGN.md §5.32). */
+  sync?: ReactNode;
   /** Action principale : avant la secondaire dans l'ordre de focus, en dernier visuellement. */
   primaryAction?: ReactNode;
   secondaryActions?: ReactNode;
@@ -82,6 +84,16 @@ function ShaInfo({ sha }: { sha: NonNullable<ProjectHeaderProps["sha"]> }) {
   );
 }
 
+function HeaderInfo({ sync, info }: { sync?: ReactNode; info?: ReactNode }) {
+  if (!sync && !info) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      {sync}
+      {info}
+    </div>
+  );
+}
+
 /** Onglets en liens d'un en-tête (aussi ceux de Réglages) : `Tabs underline` en mode lien, la ligne repose sur la bordure basse de l'en-tête. */
 export function HeaderTabs(props: {
   tabs: ProjectHeaderTab[];
@@ -106,6 +118,7 @@ export function ProjectHeader({
   status,
   sha,
   meta,
+  sync,
   primaryAction,
   secondaryActions,
   tabs,
@@ -124,7 +137,7 @@ export function ProjectHeader({
     >
       <div className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between md:gap-4">
         <Location project={project} section={section} page={page} Link={Link} />
-        {meta ?? (sha ? <ShaInfo sha={sha} /> : null)}
+        <HeaderInfo sync={sync} info={meta ?? (sha ? <ShaInfo sha={sha} /> : null)} />
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
         <Heading

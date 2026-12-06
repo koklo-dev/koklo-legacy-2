@@ -1,7 +1,7 @@
 ---
 id: S-feature-form
 titre: Formulaire d'une fonctionnalité (création, modification, suppression)
-version: 2.0
+version: 2.2
 ---
 ## 1. Utilisateurs et objectif
 - **Vue équipe qui écrit** : propriétaire, administrateur, développeur, designer (`SPEC_BATCH_ROLES`, `docs/api-contract.md`). Le designer est limité par opération : il n'enregistre que des fonctionnalités **liées à au moins un écran** (avant et après l'opération ; pour une création, dans l'opération elle-même). Le serveur reste l'autorité ; l'écran l'explique et le contrôle d'avance (§5.4).
@@ -82,6 +82,7 @@ Formulaire actif. Création : vide (statut Brouillon). Modification : prérempli
 Validation à la perte du focus d'un champ déjà touché, et à l'envoi. À un envoi invalide : aucun appel réseau ; un **résumé d'erreurs** (`Alert` destructive, `role="alert"`, icône `warning`, titre « Corrigez N point(s) avant d'enregistrer ») liste chaque erreur avec un lien (vrai `a href="#champ"`) qui place le focus sur le champ ; le focus va sur le titre du résumé (`tabindex="-1"`). Chaque champ en erreur : `aria-invalid="true"`, message en texte sous le champ relié par `aria-describedby` (icône `warning` + texte, jamais la couleur seule). Messages : « Saisissez un titre. », « Le titre ne doit pas dépasser 200 caractères. », « Choisissez une priorité. », « Saisissez le titre du critère 2. », « Saisissez le texte de l'étape 3 du critère 1. », « La ligne 2 n'est pas un identifiant valide (exemple : S-inscription). » Les sections repliées contenant une erreur s'ouvrent.
 
 ### 4.4 Envoi et suivi (indicateur d'avancement)
+> **Révisé par TK-144 (v2.2, écriture différée, ADR 0024, B901 à B907)** : l'étape 3 « Mise à jour de la liste », la phase « liste pas encore à jour » (§4.6) et le blocage des actions tant que l'index est en retard n'existent plus. Un lot `applied` (ou `committed`) est un succès : le panneau se ferme, la liste est relue tout de suite, la confirmation de §5.6 s'affiche sans « Version de la spec » tant que le lot n'est pas `committed`. Le suivi d'un lot encore `queued` relit à 300 ms (×1,5, 2 s au plus, 60 s). Le formulaire peut être rouvert aussitôt : on enchaîne en rafale. Un lot qui échoue ensuite (`failed`, `conflict`) ouvre le bandeau d'échec de DESIGN.md §5.32 (« Réessayer », « Annuler »). L'état de la synchronisation avec GitHub est dit par `SyncStatus` dans l'en-tête, jamais dans le panneau.
 Dès l'envoi, un indicateur `ol` nommé « Avancement de l'enregistrement » apparaît au-dessus du pied (même mécanique que S-projects §3.1), chaque ligne icône + texte :
 | Étape | À faire | En cours | Terminée | Échec |
 |---|---|---|---|---|
@@ -257,3 +258,4 @@ Tests attendus (Red), AC-48-24 à AC-48-28
 Dossier `design/screens/captures/S-feature-form/` (35 images avec 48e-2) : `create-empty`, `create-filled`, `create-invalid`, `edit-prefilled`, `edit-loading`, `sending`, `queued`, `slow`, `saved-index-pending`, `error-spec-invalid`, `error-conflict`, `error-provider`, `error-forbidden-designer`, `draft-resumed`, `list-after-save`, chacun en `-light.png` et `-dark.png` ; `create-filled-light-mobile.png` et `error-spec-invalid-light-mobile.png` (375 px). 48e-2 ajoute `delete-confirm-light.png`, `delete-confirm-dark.png` et `delete-confirm-light-mobile.png` (confirmation de suppression, 375 px pour la dernière), soit 35 images. Les captures des autres écrans régénérées par la même passe ne sont pas versionnées lorsqu'elles ne diffèrent que par du bruit de rendu.
 
 Les e2e vérifient aussi : axe (`wcag2a`, `wcag2aa`, `wcag21aa`) sur chaque état, `slow` et `saved-index-pending` en horloge simulée (`page.clock`), mouvement réduit, clavier (Tab, Échap, retour du focus), une seule région d'état présente dans l'arbre d'accessibilité sous le panneau modal, aucun défilement horizontal à 375 px.
+| 2.2 | 2026-12-06 | TK-144 | Écriture différée : plus d'attente de l'index (étape 3, §4.6 et blocage des actions retirés), succès dès `applied`, suivi à 300 ms, bandeau d'échec après application avec « Réessayer » et « Annuler », indicateur `SyncStatus` dans l'en-tête (DESIGN.md §5.32) ; décisions B901 à B907. |
