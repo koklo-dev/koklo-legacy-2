@@ -16,7 +16,7 @@
     "@koklo/worker": "workspace:*",
     "@nestjs/testing": "12.4.0",
     "@playwright/test": "1.65.0",
-    "@types/node": "24.19.2",
+    "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "pg": "8.23.1",
     "typescript": "7.0.2"
