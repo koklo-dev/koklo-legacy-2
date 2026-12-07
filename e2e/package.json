@@ -9,13 +9,13 @@
     "stack": "playwright test"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@biomejs/biome": "2.6.6",
+    "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.10",
     "@koklo/config": "workspace:*",
     "@koklo/github": "workspace:*",
     "@koklo/worker": "workspace:*",
-    "@nestjs/testing": "12.4.0",
-    "@playwright/test": "1.65.0",
+    "@nestjs/testing": "12.6.3",
+    "@playwright/test": "1.65.2",
     "@types/node": "24.19.2",
     "@types/pg": "8.23.1",
     "pg": "8.23.1",
