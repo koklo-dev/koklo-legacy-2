@@ -21,21 +21,21 @@
     "build": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "4.0.98",
-    "@ai-sdk/google": "4.0.113",
-    "@ai-sdk/mistral": "4.0.80",
-    "@ai-sdk/openai": "4.0.110",
-    "@ai-sdk/openai-compatible": "3.0.86",
+    "@ai-sdk/anthropic": "4.0.119",
+    "@ai-sdk/google": "4.0.138",
+    "@ai-sdk/mistral": "4.0.98",
+    "@ai-sdk/openai": "4.0.133",
+    "@ai-sdk/openai-compatible": "3.0.104",
     "@koklo/domain": "workspace:*",
     "@openrouter/ai-sdk-provider": "3.1.0",
-    "ai": "7.0.164"
+    "ai": "7.1.4"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6",
+    "@biomejs/biome": "2.6.10",
     "@koklo/config": "workspace:*",
     "@types/node": "24.19.2",
-    "@vitest/coverage-v8": "5.1.0",
+    "@vitest/coverage-v8": "5.1.2",
     "typescript": "7.0.2",
-    "vitest": "5.1.0"
+    "vitest": "5.1.2"
   }
 }
