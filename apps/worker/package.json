@@ -25,18 +25,18 @@
     "@koklo/llm": "workspace:*",
     "@koklo/observability": "workspace:*",
     "@koklo/schema": "workspace:*",
-    "pg-boss": "12.38.1",
-    "resend": "6.37.0"
+    "pg-boss": "12.41.0",
+    "resend": "6.43.2"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6",
-    "@sentry/node": "11.11.0",
-    "@testcontainers/postgresql": "12.2.1",
+    "@biomejs/biome": "2.6.10",
+    "@sentry/node": "11.26.0",
+    "@testcontainers/postgresql": "12.2.2",
     "@types/node": "24.19.2",
     "@types/pg": "8.23.1",
-    "@vitest/coverage-v8": "5.1.0",
+    "@vitest/coverage-v8": "5.1.2",
     "pg": "8.23.1",
     "typescript": "7.0.2",
-    "vitest": "5.1.0"
+    "vitest": "5.1.2"
   }
 }
