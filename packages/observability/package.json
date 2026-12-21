@@ -17,14 +17,14 @@
   },
   "dependencies": {
     "@koklo/config": "workspace:*",
-    "@sentry/node": "11.11.0",
+    "@sentry/node": "11.28.0",
     "pino": "10.4.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6",
+    "@biomejs/biome": "2.6.11",
     "@types/node": "24.19.2",
-    "@vitest/coverage-v8": "5.1.0",
-    "typescript": "7.0.2",
-    "vitest": "5.1.0"
+    "@vitest/coverage-v8": "5.1.2",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
   }
 }
